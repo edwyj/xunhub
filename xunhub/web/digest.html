@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>XunHub · 消息概览</title>
+  <link rel="icon" href="/static/favicon-light.svg?v=logo-c4" type="image/svg+xml" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/static/favicon.svg?v=logo-c4" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/static/favicon.svg?v=logo-c4" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css?v=hairline-scroll">
+  <link rel="stylesheet" href="/static/brief-theme.css?v=input-focus-fix">
+  <link rel="stylesheet" href="/static/digest.css?v=warm-hover">
+  <script src="/static/dialog-ux.js?v=ux-polish" defer></script>
+  <script src="/static/media-view.js?v=message-pictures-v2" defer></script>
+  <script src="/static/digest-feedback.js?v=unified-brief-drawer" defer></script>
+  <script src="/static/reading-position.js?v=session-reading-position" defer></script>
+  <script src="/static/navigation-cache.js?v=warm-navigation" defer></script>
+  <script src="/static/digest.js?v=cross-day-memory1" defer blocking="render"></script>
+  <script src="/static/listen.js?v=source-list" defer></script>
+  <script src="/static/model-settings.js?v=ux-polish" defer></script>
+  <script src="/static/reminder-settings.js?v=reminder-panel" defer></script>
+</head>
+<body class="brief-page digest-page">
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" aria-label="XunHub 首页">
+        <svg class="brand-mark" viewBox="-1 -1 102 102" width="34" height="34" aria-hidden="true" focusable="false">
+          <path class="brand-mark-accent" d="M10 19Q20 12 28 16L36 26L29 36L11 29Z M7 50L36 40L43 45L34 72L45 67L49 77L26 90L17 81L22 59L7 63Z"/>
+          <path d="M41 20L86 12L94 23L82 46L80 62L90 72L98 70L92 86L77 86L64 73L64.4 66.6L70.6 64.9L73.7 52.4L65.1 54.6L66 37L46 40Z M50 47L62.5 44.5L61 56.8L68.8 55L66.3 65L60 67L48 84L38 79L46 69L39 68L41 59L49.5 58Z"/>
+        </svg>XunHub
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a aria-current="page"><span class="nav-label">概览</span></a>
+        <a href="/inbox"><span class="nav-label">收件箱</span></a>
+      </nav>
+      <div class="site-tools" role="group" aria-label="页面工具">
+        <button type="button" id="monitor-button" aria-haspopup="dialog" aria-controls="monitor-dialog">消息来源</button>
+        <button type="button" id="open-model-settings" aria-haspopup="dialog" aria-controls="model-settings">整理与模型</button>
+        <button type="button" id="open-reminder-settings" class="reminder-tool" aria-label="桌面提醒"
+          aria-haspopup="dialog" aria-controls="reminder-settings" title="桌面提醒">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.8 16a2.3 2.3 0 0 0 4.4 0M10 2.4A4.3 4.3 0 0 0 5.7 6.7v2.7c0 1.1-.4 2.1-1.1 2.9l-.9 1.2h12.6l-.9-1.2a4.5 4.5 0 0 1-1.1-2.9V6.7A4.3 4.3 0 0 0 10 2.4Z"/></svg>
+          <span>桌面提醒</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="main-panel digest-main">
+    <div class="digest-lead">
+      <div>
+        <h1 id="digest-headline">今日简报</h1>
+        <p id="digest-edition" class="digest-edition"></p>
+      </div>
+      <div class="digest-date-controls">
+        <button id="digest-today" class="text-button digest-today" type="button" hidden>回到今天</button>
+        <div class="digest-calendar">
+          <button id="digest-date-trigger" class="digest-date-trigger" type="button" aria-haspopup="dialog" hidden>
+            <span class="sr-only">摘要日期</span>
+            <span id="digest-date-label"></span>
+            <span class="digest-date-icon" aria-hidden="true"></span>
+          </button>
+          <input id="digest-date" class="digest-date" type="date" aria-label="摘要日期" required>
+        </div>
+      </div>
+    </div>
+    <div class="digest-coverage" id="digest-coverage">
+      <div><p id="digest-coverage-note" role="status"></p></div>
+    </div>
+    <div class="digest-coverage" id="digest-qq-recovery" data-tone="notice">
+      <div><p id="digest-qq-recovery-note" role="status"></p></div>
+    </div>
+    <section class="digest-urgent" id="digest-urgent" aria-labelledby="digest-urgent-title" aria-hidden="true" inert>
+      <div class="digest-urgent-shell">
+        <div class="digest-band digest-urgent-band">
+          <div class="digest-rail">
+            <h2 id="digest-urgent-title">紧急事项</h2>
+            <p id="digest-urgent-count"></p>
+          </div>
+          <div class="digest-urgent-body">
+            <p class="error-banner" id="digest-urgent-error" role="status" hidden></p>
+            <div id="digest-urgent-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="digest-band digest-summary" aria-labelledby="digest-summary-title">
+      <div class="digest-rail">
+        <h2 id="digest-summary-title">每日摘要</h2>
+        <p id="digest-generated"></p>
+        <button id="digest-refresh" class="digest-refresh" type="button" aria-busy="false" disabled>整理摘要</button>
+        <button id="open-digest-missed" class="text-button digest-missed-trigger" type="button"
+          aria-haspopup="dialog" aria-controls="digest-missed">补记遗漏</button>
+        <p id="digest-missed-status" role="status"></p>
+      </div>
+      <div id="digest-workspace" class="digest-workspace">
+        <div id="digest-content" class="digest-content" role="region" aria-label="摘要内容" tabindex="0">
+          <p class="digest-status" id="digest-status" role="status">正在读取摘要…</p>
+          <p class="error-banner" id="digest-error" role="status" hidden></p>
+          <p class="error-banner" id="digest-feedback-error" role="alert" hidden></p>
+          <p class="sr-only" id="digest-feedback-status" role="status"></p>
+          <p id="digest-lead-count" class="digest-compression-lead" hidden></p>
+          <div id="digest-result" hidden>
+            <h3 class="sr-only" id="digest-result-title"></h3>
+            <div id="digest-entries" class="digest-brief"></div>
+          </div>
+          <section id="digest-ongoing" class="digest-ongoing" aria-labelledby="digest-ongoing-title" hidden>
+            <div class="digest-ongoing-head">
+              <h3 id="digest-ongoing-title" class="digest-brief-label">近期未截止</h3>
+              <span id="digest-ongoing-count" class="digest-ongoing-count"></span>
+            </div>
+            <ul id="digest-ongoing-list" class="digest-ongoing-list"></ul>
+            <button type="button" id="digest-ongoing-toggle" class="text-button digest-ongoing-toggle" hidden></button>
+          </section>
+        </div>
+        <aside id="digest-drawer" class="digest-drawer" aria-label="消息来源与原文" hidden>
+          <div class="digest-drawer-head">
+            <p id="digest-drawer-meta" class="digest-drawer-meta"></p>
+            <button type="button" id="digest-drawer-close" class="icon-button" aria-label="关闭原文">×</button>
+          </div>
+          <div id="digest-drawer-body" class="digest-drawer-body"></div>
+        </aside>
+      </div>
+    </section>
+    <footer class="digest-footer">
+      <button type="button" id="digest-last-checked" class="footer-refresh" title="点击立即刷新"></button>
+      <div class="digest-preference-tools">
+        <button type="button" id="open-digest-preferences" class="text-button" aria-haspopup="dialog"
+          aria-controls="digest-preferences">摘要偏好</button>
+        <button type="button" id="digest-preferences-help" aria-label="摘要偏好说明"
+          popovertarget="digest-preferences-help-copy"><span aria-hidden="true">?</span></button>
+        <p id="digest-preferences-help-copy" popover>填写你在会话中的身份和关心的内容，摘要模型会参考这些信息判断哪些消息与你有关。反馈生成的建议在你采纳后才会生效。</p>
+      </div>
+    </footer>
+  </main>
+  <div id="digest-vote-panel" class="digest-vote-panel" popover role="group" aria-label="摘要反馈">
+    <p id="digest-vote-intro" hidden>反馈保存在本机。同类反馈可生成偏好建议，你采纳后才会用到后续整理。</p>
+    <div class="digest-vote-options">
+      <button type="button" class="text-button" data-vote="useful" aria-pressed="false">有用</button>
+      <button type="button" class="text-button" data-vote="irrelevant" aria-pressed="false">无关</button>
+    </div>
+    <p id="digest-vote-error" class="form-error" role="alert" hidden></p>
+  </div>
+  <dialog id="digest-drawer-dialog" class="digest-drawer-dialog" aria-labelledby="digest-drawer-dialog-meta">
+    <div class="dialog-heading">
+      <p id="digest-drawer-dialog-meta" class="digest-drawer-meta">消息来源与原文</p>
+      <button type="button" id="digest-drawer-dialog-close" class="icon-button" aria-label="关闭原文">×</button>
+    </div>
+    <div id="digest-drawer-dialog-body" class="digest-drawer-body"></div>
+  </dialog>
+  <dialog id="digest-missed" aria-labelledby="digest-missed-title" aria-describedby="digest-missed-intro">
+    <form id="digest-missed-form">
+      <div class="dialog-heading">
+        <h2 id="digest-missed-title">补记漏掉的消息</h2>
+        <button type="button" id="close-digest-missed" class="icon-button" aria-label="关闭补记">×</button>
+      </div>
+      <p class="dialog-intro" id="digest-missed-intro">粘贴原文即可补到摘要。你的选择会保存在本机，方便以后核对类似遗漏。</p>
+      <label>消息原文
+        <textarea name="content" required maxlength="20000" rows="4" autofocus></textarea>
+      </label>
+      <fieldset class="digest-missed-options">
+        <legend>这条消息原本应该</legend>
+        <label><input type="radio" name="missed" value="summary" checked> 进摘要</label>
+        <label><input type="radio" name="missed" value="reminder"> 提醒我</label>
+        <small id="digest-missed-reminder-note" hidden>这次只记录当时需要提醒，并把消息补进摘要。</small>
+      </fieldset>
+      <details class="digest-missed-details">
+        <summary>补充来源或原消息时间</summary>
+        <div class="form-row">
+          <label>平台<select name="platform">
+            <option value="manual">其他</option><option value="wechat">微信</option>
+            <option value="qq">QQ</option><option value="dingtalk">钉钉</option>
+          </select></label>
+          <label>群或来源名称<input name="source_name" maxlength="120"></label>
+        </div>
+        <label>原消息时间<input type="datetime-local" name="original_time"></label>
+      </details>
+      <p id="digest-missed-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-digest-missed" class="quiet">取消</button>
+        <button type="submit" id="save-digest-missed" class="primary">补到摘要</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="digest-suggestions" aria-labelledby="digest-suggestions-title">
+    <div class="dialog-heading">
+      <h2 id="digest-suggestions-title">偏好建议</h2>
+      <button id="close-digest-suggestions" class="icon-button" type="button" aria-label="关闭偏好建议">×</button>
+    </div>
+    <p id="digest-suggestions-status" role="status"></p>
+    <div id="digest-suggestions-error" class="form-error" hidden>
+      <span id="digest-suggestions-error-text" role="alert"></span>
+      <button id="retry-digest-suggestions" type="button" class="text-button">重新读取</button>
+    </div>
+    <div id="digest-suggestions-list"></div>
+  </dialog>
+  <dialog id="digest-preferences" aria-labelledby="digest-preferences-title">
+    <div class="dialog-heading">
+      <h2 id="digest-preferences-title">摘要偏好</h2>
+      <button id="digest-preferences-close" class="icon-button" type="button" aria-label="关闭偏好">×</button>
+    </div>
+    <form id="digest-preferences-form">
+      <label>会话
+        <select id="digest-preferences-source" disabled autofocus><option value="">正在读取会话…</option></select>
+      </label>
+      <p id="digest-preferences-empty" class="dialog-intro" hidden>可以先在「消息来源」里关注一个会话。</p>
+      <div id="digest-preferences-fields" hidden>
+        <label>我在会话中的身份
+          <input id="digest-role" type="text" maxlength="80" placeholder="例如：本班学生">
+        </label>
+        <label>我关心的内容
+          <textarea id="digest-topics" maxlength="180" rows="3" placeholder="例如：上课地点变动、作业截止时间"></textarea>
+        </label>
+        <label>如何处理附件
+          <select id="digest-attachment-policy">
+            <option value="text_only">只看纯文本</option>
+            <option value="context">有重要线索时提示核对</option>
+            <option value="watch">留意未读附件</option>
+          </select>
+        </label>
+        <p class="form-error" id="digest-preferences-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="open-digest-suggestions" class="text-button" aria-haspopup="dialog"
+          aria-controls="digest-suggestions">偏好建议</button>
+        <button class="primary" id="digest-preferences-save" type="submit" hidden>保存偏好</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

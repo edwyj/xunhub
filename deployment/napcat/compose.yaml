@@ -1,0 +1,32 @@
+name: xunhub-qq-test
+
+services:
+  napcat:
+    image: ${NAPCAT_IMAGE:?Set a verified image digest in .env}
+    container_name: xunhub-qq-test
+    hostname: xunhub-qq
+    restart: "no"
+    privileged: false
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NAPCAT_UID: "1000"
+      NAPCAT_GID: "1000"
+    ports:
+      - "127.0.0.1:6199:6099"
+      - "127.0.0.1:3101:3001"
+    volumes:
+      - ./private/qq:/app/.config/QQ
+      - ./private/config:/app/napcat/config
+      - ./private/plugins:/app/napcat/plugins
+    mem_limit: 1536m
+    cpus: "1.0"
+    pids_limit: 512
+    shm_size: 256m
+    ulimits:
+      core: 0
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"

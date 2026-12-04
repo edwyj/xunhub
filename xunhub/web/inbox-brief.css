@@ -1,0 +1,207 @@
+.inbox-main {
+  padding-block: 30px 22px;
+}
+
+.inbox-main .page-heading { align-items: baseline; margin-bottom: 22px; }
+.inbox-main .page-heading h1 {
+  color: var(--brief-ink);
+  font-family: var(--brief-title-font);
+  font-size: clamp(32px, 4.3vw, 48px);
+  line-height: 1.12;
+  letter-spacing: -.01em;
+}
+.inbox-subtitle {
+  margin: 8px 0 0;
+  color: var(--brief-muted);
+  font-size: 13px;
+}
+.inbox-main :is(#import-button, #read-all-button, #read-toggle) {
+  border: 1px solid var(--brief-line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--brief-ink);
+  font-weight: 550;
+}
+.inbox-main :is(#import-button, #read-all-button, #read-toggle):hover:not(:disabled) {
+  background: var(--brief-panel);
+}
+.inbox-main .toolbar {
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+  padding: 7px 0;
+  border-block: 1px solid var(--brief-line);
+}
+.inbox-main #filters { gap: 17px; }
+.inbox-main .filter { color: var(--brief-muted); font-weight: 600; }
+.inbox-main .filter.active { color: var(--brief-ink); }
+.inbox-main #filter-indicator {
+  background: var(--brief-accent);
+}
+.inbox-main .inbox-tools .search-label { width: min(32vw, 254px); }
+.inbox-main .search-label input {
+  background: var(--brief-panel);
+  border-color: var(--brief-line);
+  color: var(--brief-ink);
+}
+.inbox-main .search-label input::placeholder { color: var(--brief-muted); }
+.inbox-main :is(.message-column, .detail-panel) { min-width: 0; }
+.inbox-main .item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "notice sent" "due due";
+  align-items: baseline;
+  gap: 0 10px;
+  min-height: 68px;
+  padding: 11px 13px;
+  border-bottom-color: var(--brief-faint);
+  border-left: 2px solid transparent;
+  background: transparent;
+}
+.inbox-main .item-main { grid-area: notice; }
+.inbox-main .item-date { grid-area: sent; margin: 0; color: var(--brief-muted); }
+.inbox-main .item-foot { grid-area: due; margin: 0; }
+.inbox-main .item-foot:has(.no-deadline) { display: none; }
+.inbox-main .item-foot .due {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--brief-muted);
+}
+.inbox-main .item-foot .due::before { content: "截止 "; }
+.inbox-main .item.priority-immediate .due { color: var(--brief-urgent); }
+.inbox-main .item h2 {
+  margin-bottom: 5px;
+  color: var(--brief-ink);
+  font-size: 17px;
+}
+.inbox-main .item-meta { color: var(--brief-muted); }
+.inbox-main .source-name { min-width: 0; }
+.inbox-main .item-group-heading {
+  padding: 7px 15px;
+  border-bottom-color: var(--brief-faint);
+  color: var(--brief-muted);
+}
+.inbox-main .item-group--urgent .item-group-heading,
+.inbox-main .badge.urgent { color: var(--brief-urgent); }
+.inbox-main .item:hover { background: var(--brief-panel); }
+.inbox-main .item[aria-current="true"] {
+  border-left-color: var(--brief-accent);
+  background: var(--brief-accent-wash);
+}
+.inbox-main .detail-panel {
+  border: 1px solid var(--brief-line);
+  background: var(--brief-panel);
+  color: var(--brief-ink);
+  outline-offset: 2px;
+}
+.inbox-main .detail-bar { padding: 4px 14px; border-bottom-color: var(--brief-line); }
+.inbox-main #detail-content { padding: 17px 19px; }
+.inbox-main .detail-panel h2 {
+  margin: 7px 0;
+  font-size: clamp(20px, 2.3vw, 27px);
+  line-height: 1.4;
+}
+.inbox-main :is(.item h2, .detail-panel h2) { letter-spacing: -.008em; }
+.inbox-main :is(.detail-source, .detail-label, .state-caption, .detail-placeholder, .activity) {
+  color: var(--brief-muted);
+}
+.inbox-main .detail-deadline {
+  border-color: var(--brief-line);
+  color: var(--brief-ink);
+}
+.inbox-main #detail-content:has(.badge.urgent) .detail-deadline {
+  border-color: var(--brief-urgent);
+  color: var(--brief-urgent);
+}
+.inbox-main .evidence {
+  padding: 9px 12px;
+  border-color: var(--brief-line);
+  background: var(--brief-bg);
+  color: var(--brief-ink);
+  font-size: 15px;
+  line-height: 1.82;
+}
+.inbox-main .activity { margin-top: 22px; border-top: 1px solid var(--brief-line); }
+.inbox-main .empty-state {
+  border: 0;
+  padding: clamp(38px, 8vh, 72px) 15px 30px;
+  text-align: center;
+}
+.inbox-main .empty-state h2 { font-size: 19px; }
+.inbox-main .empty-state button { margin-top: 10px; }
+#empty-check {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--brief-accent);
+  font-size: 22px;
+  line-height: 1;
+}
+
+@media (min-width: 861px) and (min-height: 480px) {
+  .inbox-page {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .inbox-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding-block: clamp(14px, 3.5vh, 30px) clamp(8px, 2vh, 22px);
+  }
+  .inbox-page > .masthead,
+  .inbox-main > :is(.page-heading, #connection-error, .activity) { flex: none; }
+  .inbox-main > .activity { margin-top: 10px; }
+  .inbox-main .workspace {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0 24px;
+  }
+  .inbox-main .toolbar { grid-area: 1 / 1 / 2 / -1; }
+  .inbox-main .workspace .message-column { grid-area: 2 / 1; }
+  .inbox-main .workspace .detail-panel {
+    grid-area: 2 / 2;
+    width: 100%;
+    margin: 0;
+    animation: none;
+  }
+  .inbox-main .workspace :is(.message-column, .detail-panel) {
+    display: block;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-block: 4px;
+  }
+  .inbox-main :is(.message-column, .detail-panel, .item):focus-visible { outline-offset: -2px; }
+  .inbox-main .detail-bar { display: none; }
+  .inbox-main .workspace:has(#item-list:empty):not([data-detail-open="true"]) .message-column {
+    grid-column: 1 / -1;
+  }
+  .inbox-main .workspace:has(#item-list:empty):not([data-detail-open="true"]) .detail-panel {
+    display: none;
+  }
+}
+@media (width < 861px), (height < 480px) {
+  .inbox-main .workspace[data-detail-open="true"] .toolbar { display: none; }
+}
+@media (max-width: 640px) {
+  .inbox-main { padding-block: 21px 16px; }
+  .inbox-main .page-heading { margin-bottom: 16px; }
+  .inbox-main .inbox-tools .search-label { width: 100%; }
+  .inbox-main .item { grid-template-areas: "notice notice" "sent due"; }
+  .inbox-main .item-foot { text-align: right; }
+  .inbox-main .item-date, .inbox-main .item-foot .due { margin-top: 4px; }
+  .inbox-main #detail-content { padding: 14px; }
+}
+
+@media (forced-colors: active) {
+  .inbox-main #filter-indicator {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+}

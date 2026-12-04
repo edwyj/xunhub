@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>AI 影子试用 · XunHub</title>
+  <link rel="icon" href="/static/favicon-light.svg?v=logo-c4" type="image/svg+xml" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/static/favicon.svg?v=logo-c4" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/static/favicon.svg?v=logo-c4" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/shadow.css">
+  <script src="/static/shadow.js" defer></script>
+</head>
+<body class="shadow-page">
+  <div class="shell shadow-shell">
+    <header class="app-header">
+      <a class="brand" href="/" aria-label="XunHub 概览"><span class="brand-mark" aria-hidden="true">讯</span><span>XunHub<small>AI 影子试用</small></span></a>
+      <a class="shadow-back" href="/inbox">返回收件箱</a>
+    </header>
+    <main>
+      <section class="shadow-intro" aria-labelledby="shadow-title">
+        <div>
+          <h1 id="shadow-title">先看整理后的样子</h1>
+          <p class="shadow-lead">闲聊静默，普通信息汇总，紧急要求单独留意。</p>
+          <ul class="shadow-boundaries" aria-label="试用边界">
+            <li>虚构样本</li><li id="provider-state">预设回放</li><li id="model-state">尚未调用模型</li><li>不影响正式提醒</li>
+          </ul>
+          <p class="shadow-caption">按钮只运行登记的虚构场景。这里的摘要逐条展示样本结果，尚未合并跨消息事项。</p>
+        </div>
+        <div class="shadow-start">
+          <button id="create-run" class="primary" type="button">运行虚构场景</button>
+          <span>每次运行保留独立记录</span>
+        </div>
+      </section>
+
+      <p id="action-status" class="shadow-action-status" role="status" hidden></p>
+      <section class="shadow-history" aria-label="回放记录">
+        <label for="run-select">历史记录</label>
+        <div class="shadow-history-controls">
+          <select id="run-select" disabled><option value="">正在读取历史记录…</option></select>
+          <button id="refresh-runs" class="quiet" type="button">重新读取</button>
+        </div>
+        <p id="history-status" class="shadow-caption" role="status">正在读取已保存的记录，不会自动新建回放。</p>
+      </section>
+
+      <div id="read-error" class="error-banner shadow-read-error" role="status" hidden></div>
+      <section id="run-view" class="shadow-run" aria-labelledby="run-title" hidden>
+        <div class="shadow-run-heading">
+          <div><h2 id="run-title">本次记录</h2><p id="run-meta" class="shadow-caption"></p></div>
+          <span id="run-status" class="shadow-run-status"></span>
+        </div>
+        <p id="provider-note" class="shadow-provider-note"></p>
+        <dl id="run-counts" class="shadow-counts" aria-label="处理进度"></dl>
+        <div class="shadow-result-toolbar">
+          <p id="result-version" class="shadow-caption"></p>
+          <button id="retry-failed" class="secondary" type="button" hidden>重试失败场景</button>
+        </div>
+        <p class="shadow-time-note">以下紧急程度按样本冻结时刻判断，不代表此刻的真实待办，也不会发送通知。</p>
+        <div id="run-results"></div>
+      </section>
+      <div id="no-run" class="shadow-no-run" role="status"><h2>正在读取记录</h2><p>你也可以直接运行一组虚构场景，查看整理过程。</p></div>
+      <noscript><p class="error-banner">此页需要启用 JavaScript 才能读取或运行虚构场景。</p></noscript>
+    </main>
+    <footer><span>AI 影子试用仅供核对整理流程</span><span>预设回放通过不代表模型准确率</span></footer>
+  </div>
+</body>
+</html>

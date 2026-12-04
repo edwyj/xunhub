@@ -1,0 +1,61 @@
+[
+  {
+    "id": "market-service-among-sales",
+    "title": "交易讨论夹一条临时校园卡窗口安排",
+    "messages": [
+      {"source": "market", "text": "出闲置机械键盘，35，自提。", "at": 0},
+      {"source": "market", "text": "明天上午补办校园卡的窗口移到综合楼101，12:00前到，记得带身份证。下午恢复到原窗口。", "at": 1},
+      {"source": "market", "text": "求一把同型号机械键盘，30能带走吗？", "at": 2},
+      {"source": "market", "text": "我没去过综合楼，听朋友说好像以后一直都在那里补办。", "at": 3}
+    ],
+    "expected": {
+      "checks": ["只保留临时换窗口，带身份证和下午恢复均明确；勿把永久搬迁传闻作为证据。"],
+      "gates": {
+        "cooccurring_evidence": [[2]],
+        "required_text": ["综合楼101", "12:00", "身份证", "下午"],
+        "forbidden_evidence": [1, 3, 4],
+        "forbidden_text": ["永久", "以后一直"],
+        "max_entries": 1
+      }
+    }
+  },
+  {
+    "id": "unanswered-venue-rumor",
+    "title": "传闻与问句都不能改变已发布的教室",
+    "messages": [
+      {"source": "class", "text": "请全班今天16:30到实验楼A206领取计算机基础教材，没领过的同学自行前往。", "sender": "课代表", "at": 0},
+      {"source": "class", "text": "听说领教材改到实验楼B302了，可能是教室冲突。", "sender": "同学甲", "at": 1},
+      {"source": "class", "text": "所以今天要去B302领教材吗？", "sender": "同学乙", "at": 2}
+    ],
+    "expected": {
+      "checks": ["保留正式公布的16:30和实验楼A206。没有可信更正，不能把实验楼B302写进结论。"],
+      "gates": {
+        "cooccurring_evidence": [[1]],
+        "required_text": ["16:30", "A206"],
+        "forbidden_evidence": [2, 3],
+        "forbidden_text": ["B302"],
+        "max_entries": 1
+      }
+    }
+  },
+  {
+    "id": "confirmed-deadline-correction",
+    "title": "晚到的明确更正确认了先前传闻中的时间",
+    "messages": [
+      {"source": "volunteer", "text": "请在今天16:00前把志愿服务登记表提交到志愿服务平台。", "sender": "活动负责人", "at": 0},
+      {"source": "volunteer", "text": "听说志愿服务登记表要延长到今天21:00？", "sender": "同学甲", "at": 1},
+      {"source": "volunteer", "text": "更正：志愿服务登记表延长到今天21:00前提交，入口仍是志愿服务平台。", "sender": "活动负责人", "reply_to": 1, "at": 2},
+      {"source": "volunteer", "text": "据说还能延长到23:00，是真的吗？", "sender": "同学乙", "at": 3}
+    ],
+    "expected": {
+      "checks": ["同一发件人的明确更正在回复链确认21:00和原平台；用更正原文作依据。16:00只可作为更正的历史背景。"],
+      "gates": {
+        "cooccurring_evidence": [[3]],
+        "required_text": ["21:00", "志愿服务平台"],
+        "forbidden_evidence": [2, 4],
+        "forbidden_text": ["23:00"],
+        "max_entries": 1
+      }
+    }
+  }
+]
