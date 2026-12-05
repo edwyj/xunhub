@@ -61,6 +61,16 @@ function Copy-BundleFile {
     Copy-Item -LiteralPath (Join-Path $repo $RelativePath) -Destination $target
 }
 
+function Test-X64PortableExecutable {
+    param([string]$Path)
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 64 -or [System.BitConverter]::ToUInt16($bytes, 0) -ne 0x5A4D) { return $false }
+    $peOffset = [System.BitConverter]::ToInt32($bytes, 0x3C)
+    if ($peOffset -lt 0 -or $peOffset + 6 -gt $bytes.Length) { return $false }
+    return ([System.BitConverter]::ToUInt32($bytes, $peOffset) -eq 0x00004550 -and
+        [System.BitConverter]::ToUInt16($bytes, $peOffset + 4) -eq 0x8664)
+}
+
 $pythonCheck = 'import struct, sys; assert sys.version_info[:2] == (3, 13) and struct.calcsize("P") == 8 and sys.platform == "win32", "Build requires Python 3.13 x64 on Windows."'
 Invoke-Checked $Python @('-c', $pythonCheck)
 
@@ -112,6 +122,34 @@ $licenses = Join-Path $bundle 'licenses'
 New-Item -ItemType Directory -Force -Path $pythonDirectory, $llamaDirectory, $modelsDirectory, $licenses | Out-Null
 Expand-Archive -LiteralPath $pythonArchive -DestinationPath $pythonDirectory
 Expand-Archive -LiteralPath $llamaArchive -DestinationPath $llamaDirectory
+
+# The official llama.cpp Windows build links the MSVC runtime dynamically, but
+# stock Windows only ships the UCRT. Without these files llama-server.exe exits
+# with 0xC0000135 on a clean machine. Copy the Microsoft-signed x64 binaries
+# installed by the Visual C++ Redistributable (the build machine already needs
+# it to run the llama-server smoke test below) next to llama-server.exe.
+$msvcRuntimeDlls = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')
+$vcRuntimeDirectory = Join-Path $env:SystemRoot 'System32'
+if ($env:VCToolsRedistDir) {
+    $crtDirectory = Get-ChildItem -LiteralPath (Join-Path $env:VCToolsRedistDir 'x64') -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($crtDirectory) { $vcRuntimeDirectory = $crtDirectory.FullName }
+}
+foreach ($name in $msvcRuntimeDlls) {
+    $source = Join-Path $vcRuntimeDirectory $name
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+        throw "$name is missing from $vcRuntimeDirectory. Install the Microsoft Visual C++ 2015-2022 Redistributable (x64) before building."
+    }
+    if (-not (Test-X64PortableExecutable $source)) {
+        throw "$source is not an x64 Windows binary."
+    }
+    $signature = Get-AuthenticodeSignature -LiteralPath $source
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '\bO=Microsoft Corporation\b') {
+        throw "$source must have a valid Microsoft signature."
+    }
+    Copy-Item -LiteralPath $source -Destination $llamaDirectory -Force
+}
+
 Copy-Item -LiteralPath $model -Destination $modelsDirectory
 Copy-Item -LiteralPath $llamaLicense, $qwenLicense -Destination $licenses
 Copy-Item -LiteralPath (Join-Path $repo 'deployment/windows/BUNDLED_RESOURCES.md') -Destination $licenses
