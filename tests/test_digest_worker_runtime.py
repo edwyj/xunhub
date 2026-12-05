@@ -32,7 +32,7 @@ class FakeDigest:
 
 def worker(**kwargs):
     digest = FakeDigest()
-    value = DigestWorker(digest, enabled=kwargs.pop('enabled', True), hour=20, **kwargs)
+    value = DigestWorker(digest, enabled=kwargs.pop('enabled', True), **kwargs)
     return value, digest
 
 

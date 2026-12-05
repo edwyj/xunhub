@@ -1,10 +1,21 @@
+using System.Runtime.InteropServices;
+
 namespace XunHub.Desktop;
 
 internal static class Program
 {
+    // An explicit AppUserModelID keeps the shell from resolving the taskbar
+    // button to the Start Menu shortcut, whose static icon cannot follow the
+    // light/dark window icon selected by MainWindow.
+    private const string AppUserModelId = "XunHub.Desktop";
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetCurrentProcessExplicitAppUserModelID(string applicationId);
+
     [STAThread]
     private static int Main(string[] args)
     {
+        _ = SetCurrentProcessExplicitAppUserModelID(AppUserModelId);
         DesktopOptions options;
         try
         {
@@ -21,12 +32,29 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
         string instance = options.InstanceKey;
+        bool firstLaunch = options.IsPackaged && !options.WindowOnly && !File.Exists(options.EffectiveConfigPath);
+        if (options.Setup || firstLaunch)
+        {
+            using var singleSetup = new Mutex(false, $@"Local\XunHub.Setup.{instance}");
+            if (!TryOwnWindow(singleSetup))
+                return 0;
+            try
+            {
+                if (!RunSetup(options, firstLaunch))
+                    return 0;
+            }
+            finally
+            {
+                singleSetup.ReleaseMutex();
+            }
+        }
+
         using var activation = new EventWaitHandle(false, EventResetMode.AutoReset,
             $@"Local\XunHub.Window.Activate.{instance}");
         using var shutdown = new EventWaitHandle(false, EventResetMode.AutoReset,
             $@"Local\XunHub.Window.Stop.{instance}");
         using var singleWindow = new Mutex(false, $@"Local\XunHub.Window.{instance}");
-        if (!TryOwnWindow(singleWindow))
+        if (!TryOwnWindow(singleWindow, options.Setup ? 3000 : 0))
         {
             activation.Set();
             return 0;
@@ -87,11 +115,51 @@ internal static class Program
         }
     }
 
-    private static bool TryOwnWindow(Mutex mutex)
+    private static bool RunSetup(DesktopOptions options, bool firstLaunch)
     {
         try
         {
-            return mutex.WaitOne(0);
+            using var backend = new BackendConnection(options);
+            var settings = SetupConfiguration.Load(options);
+            if (backend.ReadModelEnabledOverride() is bool modelEnabled)
+                settings = settings with { LocalDigestEnabled = modelEnabled };
+            using var setup = new SetupWindow(settings, options.HasBundledModel, options);
+            if (setup.ShowDialog() != DialogResult.OK)
+            {
+                if (!firstLaunch)
+                    return false;
+                new SetupConfiguration("", "", false, "", "").Save(options);
+                return true;
+            }
+
+            setup.Settings.Save(options);
+            Task.Run(backend.StopConfiguredInstanceAsync).GetAwaiter().GetResult();
+            backend.ResetModelEnabledOverride();
+            return true;
+        }
+        catch (BackendConnectionException error)
+        {
+            MessageBox.Show(error.Message, "XunHub", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (InvalidDataException error)
+        {
+            MessageBox.Show(error.Message, "XunHub", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException
+                                     or System.Text.Json.JsonException or InvalidOperationException
+                                     or System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show("无法保存设置。请确认选择的目录和文件仍可访问，再打开设置向导。", "XunHub",
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        return false;
+    }
+
+    private static bool TryOwnWindow(Mutex mutex, int timeout = 0)
+    {
+        try
+        {
+            return mutex.WaitOne(timeout);
         }
         catch (AbandonedMutexException)
         {

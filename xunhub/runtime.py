@@ -424,7 +424,9 @@ def main(argv=None):
     parser.add_argument('--desktop-log', type=Path, help='统一运行器当前会话的日志文件路径')
     parser.add_argument('--legacy-ui', action='store_true', help='仅实验：改用旧窗口/OCR读取')
     parser.add_argument('--duration', type=float, default=None, help='运行指定秒数后全部停止，用于有界验证')
-    parser.add_argument('--stop', action='store_true', help='请求停止此数据目录的统一运行器')
+    control = parser.add_mutually_exclusive_group()
+    control.add_argument('--stop', action='store_true', help='请求停止此数据目录的统一运行器')
+    control.add_argument('--setup-model-state', choices=('read', 'reset'), help=argparse.SUPPRESS)
     parser.add_argument('--stop-file', default=None, help='停止标记路径，默认为数据目录下的 runtime.stop')
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535 or (args.duration is not None and args.duration < 1):
@@ -435,6 +437,18 @@ def main(argv=None):
     try:
         desktop_data_dir = Path(args.data_dir).absolute()
         data_dir = desktop_data_dir.resolve()
+        if args.setup_model_state:
+            database = data_dir / 'xunhub.sqlite3'
+            settings_store = None
+            if database.is_file():
+                from .model_settings import ModelSettingsStore
+                settings_store = ModelSettingsStore(Store(database))
+            if args.setup_model_state == 'read':
+                override = settings_store.load().get('model_enabled') if settings_store is not None else None
+                print(json.dumps(override))
+            elif settings_store is not None:
+                settings_store.reset(['model_enabled'])
+            return 0
         stop_file = Path(args.stop_file).resolve() if args.stop_file else data_dir / 'runtime.stop'
         if args.stop:
             # A stop request opens no client, database, instance lock or port.
@@ -457,7 +471,7 @@ def main(argv=None):
         import uvicorn
         from .app import create_app
         from .desktop_identity import signal_desktop_window_stop
-        from .desktop_notify import DesktopNotifier
+        from .desktop_notify import DesktopNotifier, TrayAction
         from .desktop_startup import startup_action
         settings = Settings.load(args.config)
         bound = bind_loopback(args.port, retries=10 if desktop_window is not None else 0, retry_delay=0.5)
@@ -471,18 +485,27 @@ def main(argv=None):
         server = uvicorn.Server(uvicorn.Config(app, host='127.0.0.1', port=args.port,
             access_log=False, timeout_graceful_shutdown=2))
 
+        def open_desktop(mode):
+            if done.is_set():
+                return None
+            command = [str(desktop_window), mode, '--port', str(args.port), '--project-dir', str(ROOT),
+                       '--data-dir', str(desktop_data_dir)]
+            if args.config is not None:
+                command.extend(('--config', args.config))
+            try:
+                subprocess.Popen(command, cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+            except OSError:
+                return '无法打开 XunHub 桌面窗口，请检查桌面程序是否可用。'
+            return None
+
         def open_interface():
             if done.is_set():
                 return
             if desktop_window is None:
                 webbrowser.open(f'http://127.0.0.1:{args.port}')
                 return
-            try:
-                subprocess.Popen([str(desktop_window), '--window-only', '--port', str(args.port),
-                                  '--project-dir', str(ROOT), '--data-dir', str(desktop_data_dir)], cwd=ROOT,
-                                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
-            except OSError:
-                print('无法打开 XunHub 桌面窗口，请检查桌面程序是否可用。', file=sys.stderr)
+            if error := open_desktop('--window-only'):
+                print(error, file=sys.stderr)
 
         def exit_runtime():
             server.should_exit = True
@@ -490,6 +513,7 @@ def main(argv=None):
         def desktop_tray_actions():
             if os.name == 'nt' and desktop_window is not None:
                 yield startup_action(desktop_window, ROOT, desktop_data_dir, args.port, args.config)
+                yield TrayAction('设置接入与模型', lambda: open_desktop('--setup'))
             yield from app.state.desktop_digest_actions()
 
         notifier = DesktopNotifier(args.data_dir, on_activate=open_interface,

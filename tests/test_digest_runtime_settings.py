@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from xunhub.config import Settings
 from xunhub.local_digest_runtime import ManagedDigestTransport
 from xunhub.local_model_transport import LocalModelTransportError
 
@@ -77,6 +78,13 @@ class ReconfigureTests(unittest.TestCase):
         runtime._process = alive
         runtime.discard_dead_child()
         self.assertIs(runtime._process, alive)
+
+
+class LegacyHourSettingsTests(unittest.TestCase):
+    def test_legacy_hour_key_is_tolerated_and_no_longer_a_field(self):
+        settings = Settings.model_validate({'local_digest': {'hour': 20}})
+        self.assertNotIn('hour', type(settings.local_digest).model_fields)
+        self.assertEqual(settings.local_digest.refresh_hours, 5)
 
 
 if __name__ == '__main__':

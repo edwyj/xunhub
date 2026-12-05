@@ -15,7 +15,8 @@ from .shadow_worker import ShadowWorker
 
 
 class ShadowController:
-    def __init__(self, data_dir):
+    def __init__(self, data_dir, enabled=False):
+        self.enabled = enabled
         self.path = Path(data_dir) / 'shadow.sqlite3'
         self._store = None
         self._lock = threading.Lock()
@@ -25,6 +26,8 @@ class ShadowController:
         self.unavailable = False
 
     def store(self):
+        if not self.enabled:
+            raise RuntimeError('shadow disabled')
         if self.unavailable:
             raise RuntimeError('shadow unavailable')
         with self._lock:
@@ -33,6 +36,8 @@ class ShadowController:
             return self._store
 
     def start(self):
+        if not self.enabled:
+            return
         self.unavailable = False
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name='xunhub-shadow', daemon=True)
@@ -89,8 +94,14 @@ def _public_run(run):
             'fictional_only': True, 'real_model_configured': False}
 
 
-def create_shadow_router(data_dir):
-    controller = ShadowController(data_dir)
+def _ensure_enabled(controller):
+    if not controller.enabled:
+        raise HTTPException(404, {'code': 'shadow_disabled',
+            'message': '影子试用默认关闭，如需试用请在配置中将shadow.enabled设为true'})
+
+
+def create_shadow_router(data_dir, enabled=False):
+    controller = ShadowController(data_dir, enabled)
     router = APIRouter()
 
     @router.get('/shadow', include_in_schema=False)
@@ -99,11 +110,13 @@ def create_shadow_router(data_dir):
 
     @router.get('/api/shadow/runs')
     def runs():
+        _ensure_enabled(controller)
         return _available(lambda: {'shadow': True, 'fictional_only': True,
             'real_model_configured': False, 'runs': controller.store().list_runs()})
 
     @router.post('/api/shadow/runs', status_code=201)
     async def create_run(request: Request):
+        _ensure_enabled(controller)
         try:
             payload = await request.json()
         except (ValueError, UnicodeError, RecursionError):
@@ -119,11 +132,13 @@ def create_shadow_router(data_dir):
 
     @router.get('/api/shadow/runs/{run_id}')
     def run(run_id: str):
+        _ensure_enabled(controller)
         _run_id(run_id)
         return _available(lambda: _public_run(controller.store().get_run(run_id)))
 
     @router.post('/api/shadow/runs/{run_id}/retry')
     def retry(run_id: str):
+        _ensure_enabled(controller)
         _run_id(run_id)
         def retry_failed():
             store = controller.store()

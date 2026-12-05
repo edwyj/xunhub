@@ -18,8 +18,10 @@
   const state = {
     runs: [], selectedId: null, run: null, cache: new Map(), openDetails: new Set(),
     listPending: false, createPending: false, retryPending: false, detailPending: null,
-    epoch: 0, readFailures: 0, rendered: '', pollTimer: null
+    epoch: 0, readFailures: 0, rendered: '', pollTimer: null, disabled: false
   };
+  const disabledTitle = '影子试用未启用';
+  const disabledMessage = '影子试用是开发功能，默认关闭；如需使用请在本地配置中将shadow.enabled设为true后重启。';
 
   function node(tag, className = '', text = '') {
     const element = document.createElement(tag);
@@ -83,6 +85,20 @@
     $('read-error').hidden = !message;
   }
 
+  function showDisabled() {
+    state.disabled = true;
+    state.selectedId = null;
+    state.run = null;
+    clearTimeout(state.pollTimer);
+    readError('');
+    actionStatus('');
+    $('history-status').classList.remove('is-error');
+    $('history-status').textContent = '影子试用未启用。';
+    $('run-view').hidden = true;
+    showEmpty(disabledTitle, disabledMessage);
+    updateButtons();
+  }
+
   async function request(path, body) {
     const response = await fetch(path, {
       method: body === undefined ? 'GET' : 'POST', cache: 'no-store',
@@ -90,7 +106,18 @@
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(10000)
     });
-    if (!response.ok) throw new Error('request_failed');
+    if (!response.ok) {
+      if (response.status === 404) {
+        let payload = null;
+        try {
+          payload = await response.json();
+        } catch (_) {
+          payload = null;
+        }
+        if (payload?.detail?.code === 'shadow_disabled') throw new Error('shadow_disabled');
+      }
+      throw new Error('request_failed');
+    }
     const payload = await response.json();
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('invalid_response');
     return payload;
@@ -128,7 +155,7 @@
   }
 
   function updateButtons() {
-    $('create-run').disabled = state.createPending;
+    $('create-run').disabled = state.createPending || state.disabled;
     $('create-run').textContent = state.createPending ? '正在创建回放…' : '运行虚构场景';
     $('refresh-runs').disabled = state.listPending || !!state.detailPending;
     $('refresh-runs').textContent = state.listPending || state.detailPending ? '正在读取…' : '重新读取';
@@ -298,7 +325,7 @@
 
   function schedulePoll() {
     clearTimeout(state.pollTimer);
-    if (document.hidden || !state.selectedId || state.readFailures >= 3) return;
+    if (state.disabled || document.hidden || !state.selectedId || state.readFailures >= 3) return;
     if (state.run?.id === state.selectedId && unfinished(state.run)) {
       state.pollTimer = setTimeout(() => { void refreshRun(); }, 1000);
     }
@@ -327,8 +354,12 @@
         else state.runs.unshift(run);
         renderHistory();
         renderRun(run);
-      } catch (_) {
+      } catch (error) {
         if (state.epoch !== epoch || state.selectedId !== id) return;
+        if (error?.message === 'shadow_disabled') {
+          showDisabled();
+          return;
+        }
         state.readFailures++;
         readError(state.run ? '所选记录暂时无法更新，以下保留上次成功读取的结果。请重新读取。' : '暂时无法读取这条记录。请重新读取，或从历史记录选择其他回放。');
         showEmpty('记录暂时无法读取', '运行记录仍保存在本地服务中；重新读取不会新建回放。');
@@ -376,7 +407,11 @@
       $('history-status').textContent = state.runs.length ? '选择一条记录继续查看；刷新页面会恢复当前选择。' : '还没有记录。运行一组虚构场景，就能看到整理结果。';
       if (!state.selectedId && autoSelect && state.runs.length) void selectRun(state.runs[0].id);
       if (!state.selectedId && !state.runs.length) showEmpty('还没有回放记录', '点击“运行虚构场景”开始。本页不会读取真实群聊。');
-    } catch (_) {
+    } catch (error) {
+      if (error?.message === 'shadow_disabled') {
+        showDisabled();
+        return;
+      }
       $('history-status').classList.add('is-error');
       $('history-status').textContent = '历史记录暂时无法更新，已有记录和结果已保留。请重新读取。';
       if (!state.run && !state.selectedId) showEmpty('历史记录暂时无法读取', '请重新读取；这不会新建回放或调用模型。');
@@ -400,7 +435,11 @@
       if (state.epoch === epoch) void selectRun(payload.run_id);
       else actionStatus('新回放已创建，可从历史记录选择查看。');
       void refreshRuns({autoSelect: false});
-    } catch (_) {
+    } catch (error) {
+      if (error?.message === 'shadow_disabled') {
+        showDisabled();
+        return;
+      }
       actionStatus('创建请求未能确认，可能已创建。请先重新读取历史记录，再决定是否新建；此页不会自动重发。');
     } finally {
       state.createPending = false;
@@ -425,7 +464,11 @@
         void refreshRun();
       }
       void refreshRuns({autoSelect: false});
-    } catch (_) {
+    } catch (error) {
+      if (error?.message === 'shadow_disabled') {
+        showDisabled();
+        return;
+      }
       actionStatus('重试请求未能确认。请先重新读取当前状态；此页不会自动重发重试请求。');
     } finally {
       state.retryPending = false;

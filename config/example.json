@@ -15,10 +15,13 @@
     "enabled": false,
     "binding_file": ""
   },
-  "note": "start.cmd仅启动显式enabled的后台、网页和桌面提醒。QQ本地库需明确qq_account_id、群号白名单及账号根目录account_dir；与qq_background互斥。account_dir、token_file和binding_file相对本配置目录解析。密钥不写配置，QQ本地模式不需要NapCat或聊天窗口。真实配置仅保存在config/local.json；旧窗口诊断需--legacy-ui。",
+  "note": "start.cmd仅启动显式enabled的后台、网页和桌面提醒。QQ本地库需明确qq_account_id、群号白名单及账号根目录account_dir；与qq_background互斥。account_dir、token_file和binding_file相对本配置目录解析。密钥不写配置，QQ本地模式不需要NapCat或聊天窗口。真实配置仅保存在config/local.json；旧窗口诊断需--legacy-ui。影子试用是开发功能，默认关闭，将shadow.enabled设为true后才会运行。",
   "qq_database": {
     "enabled": false,
     "account_dir": "",
     "poll_seconds": 5
+  },
+  "shadow": {
+    "enabled": false
   }
 }

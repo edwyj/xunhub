@@ -62,7 +62,6 @@ class LocalDigestSettings(BaseModel):
     battery_policy: Literal['defer_scheduled', 'keep_running'] = 'keep_running'
     endpoint: str = 'http://127.0.0.1:8146'
     model: str = 'xunhub-qwen-digest'
-    hour: int = Field(default=20, ge=0, le=23, strict=True)  # 旧字段，保留兼容；调度改用 refresh_hours
     refresh_hours: int = Field(default=5, ge=1, le=24, strict=True)
     server_file: str = ''
     model_file: str = ''
@@ -86,6 +85,11 @@ class MediaSettings(BaseModel):
     interval_seconds: int = Field(default=60, ge=15, le=600)
 
 
+class ShadowSettings(BaseModel):
+    # This optional development feature must never silently coerce 'yes' into enabled.
+    enabled: bool = Field(default=False, strict=True)
+
+
 class Settings(BaseModel):
     qq_account_id: str = ''
     qq_groups: dict[str, str] = Field(default_factory=dict)
@@ -99,6 +103,7 @@ class Settings(BaseModel):
     wechat_database: WechatDatabaseSettings = Field(default_factory=WechatDatabaseSettings)
     local_digest: LocalDigestSettings = Field(default_factory=LocalDigestSettings)
     media: MediaSettings = Field(default_factory=MediaSettings)
+    shadow: ShadowSettings = Field(default_factory=ShadowSettings)
 
     @model_validator(mode='after')
     def validate_background(self):

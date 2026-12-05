@@ -167,7 +167,6 @@ function renderEmptyState(empty) {
   $('empty-copy').textContent = offline ? '请启动 XunHub，页面会自动尝试恢复。' : searching ? `试试其他关键词，或切换到${read ? '未读' : '已读'}。` : '';
   $('empty-check').hidden = !noUnread;
   $('empty-view-read').hidden = !noUnread || !state.items.some(item => item.is_read);
-  $('demo-button').hidden = offline || searching || state.items.length > 0;
 }
 function renderItem(item, grouped) {
   const button = node('button', 'item');
@@ -755,12 +754,6 @@ $('import-form').addEventListener('submit', async event => {
     if (result.item_id && state.items.some(item => item.id === result.item_id)) selectItem(result.item_id);
   } catch (error) {$('import-error').textContent = error.message; $('import-error').hidden = false;}
   finally {$('save-import').disabled = false;}
-});
-$('demo-button').addEventListener('click', async () => {
-  $('demo-button').disabled = true;
-  try {await api('/api/demo', {}); toast('已加入虚构示例，真实来源状态保持独立'); await refresh({afterWrite: true});}
-  catch (error) {toast(error.message);}
-  finally {$('demo-button').disabled = false;}
 });
 $('retry-button').addEventListener('click', async () => {
   $('retry-button').disabled = true;

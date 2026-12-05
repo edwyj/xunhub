@@ -61,7 +61,7 @@ def create_local_digest_feature(store, accounts, settings, *, include_media_text
     digest = LocalDigest(store, accounts, transport=transport, model=settings.model,
                          include_media_text=include_media_text)
     urgent = LocalUrgent(digest, settings.urgent_mode) if transport is not None and settings.urgent_mode != 'off' else None
-    worker = DigestWorker(digest, enabled=settings.enabled, hour=settings.hour, close_model=close_model,
+    worker = DigestWorker(digest, enabled=settings.enabled, close_model=close_model,
                           urgent=urgent, on_battery=_on_battery,
                           refresh_hours=settings.refresh_hours,
                           battery_policy=settings.battery_policy)

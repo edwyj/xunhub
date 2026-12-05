@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from xunhub.app import create_app
 from xunhub.config import Settings
@@ -15,7 +16,8 @@ from xunhub.shadow_api import _public_run
 
 class ShadowIntegrationTests(unittest.TestCase):
     def client(self, directory):
-        return TestClient(create_app(directory, Settings()), base_url='http://127.0.0.1:8765')
+        return TestClient(create_app(directory, Settings(shadow={'enabled': True})),
+            base_url='http://127.0.0.1:8765')
 
     def wait_run(self, client, run_id, status='succeeded'):
         end = time.monotonic() + 5
@@ -164,6 +166,39 @@ class ShadowIntegrationTests(unittest.TestCase):
             with self.client(directory) as client:
                 self.assertEqual(client.post('/api/shadow/runs/' + run_id + '/retry').json()['retried'], 12)
                 self.wait_run(client, run_id)
+
+
+class ShadowDefaultOffTests(unittest.TestCase):
+    def client(self, directory, settings=None):
+        return TestClient(create_app(directory, settings or Settings()), base_url='http://127.0.0.1:8765')
+
+    def test_shadow_is_off_by_default_and_touches_no_storage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertFalse(Settings().shadow.enabled)
+            with self.client(directory) as client:
+                controller = client.app.state.shadow
+                self.assertFalse(controller.enabled)
+                self.assertIsNone(controller._thread)
+                for response in (client.get('/api/shadow/runs'),
+                                 client.post('/api/shadow/runs', json={'suite': 'campus-v1'}),
+                                 client.get('/api/shadow/runs/' + 'a' * 32),
+                                 client.post('/api/shadow/runs/' + 'a' * 32 + '/retry')):
+                    self.assertEqual(response.status_code, 404)
+                    self.assertEqual(response.json()['detail']['code'], 'shadow_disabled')
+                self.assertEqual(client.get('/shadow').status_code, 200)
+                self.assertEqual(client.get('/api/health').status_code, 200)
+            self.assertEqual([p.name for p in Path(directory).glob('shadow*')], [])
+
+    def test_non_boolean_shadow_enabled_is_a_config_error(self):
+        with self.assertRaises(ValidationError):
+            Settings.model_validate({'shadow': {'enabled': 'yes'}})
+
+    def test_explicitly_enabled_shadow_runs_the_fictional_suite(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.client(directory, Settings(shadow={'enabled': True})) as client:
+                self.assertTrue(client.app.state.shadow.enabled)
+                self.assertIsNotNone(client.app.state.shadow._thread)
+                self.assertEqual(client.post('/api/shadow/runs', json={'suite': 'campus-v1'}).status_code, 201)
 
 
 if __name__ == '__main__':

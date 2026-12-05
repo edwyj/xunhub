@@ -39,6 +39,83 @@ internal sealed class BackendConnection(DesktopOptions options) : IDisposable
         throw new BackendConnectionException("XunHub 后台未能启动。请检查数据目录中的 desktop-runtime.log 后重试。");
     }
 
+    public async Task StopConfiguredInstanceAsync()
+    {
+        if (!HasLocalListener())
+            return;
+        try
+        {
+            if (!await IsReadyAsync(CancellationToken.None))
+                return;
+        }
+        catch (BackendConnectionException)
+        {
+            // Never send a shutdown request to an unverified listener.
+            return;
+        }
+
+        File.WriteAllText(Path.Combine(options.DataDirectory, "runtime.stop"), string.Empty);
+        var elapsed = Stopwatch.StartNew();
+        while (elapsed.Elapsed < TimeSpan.FromSeconds(12))
+        {
+            if (!HasLocalListener() && RuntimeLockReleased())
+                return;
+            await Task.Delay(150);
+        }
+        throw new BackendConnectionException("设置已经保存。后台还在退出，请稍后重新打开 XunHub。");
+    }
+
+    private bool RuntimeLockReleased()
+    {
+        try
+        {
+            using var file = new FileStream(Path.Combine(options.DataDirectory, "runtime.lock"),
+                                            FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            file.Lock(0, 1);
+            file.Unlock(0, 1);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    public bool? ReadModelEnabledOverride() => RunSetupModelCommand("read") switch
+    {
+        "true" => true,
+        "false" => false,
+        _ => null,
+    };
+
+    public void ResetModelEnabledOverride() => RunSetupModelCommand("reset");
+
+    private string RunSetupModelCommand(string mode)
+    {
+        if (!File.Exists(Path.Combine(options.DataDirectory, "xunhub.sqlite3")))
+            return "";
+
+        var launch = PythonLaunch();
+        launch.RedirectStandardOutput = true;
+        foreach (string argument in new[] { "-m", "xunhub.runtime", "--data-dir", options.DataDirectory,
+                                            "--setup-model-state", mode })
+            launch.ArgumentList.Add(argument);
+        using var process = Process.Start(launch)
+            ?? throw new BackendConnectionException("无法读取或应用本地模型设置。");
+        if (!process.WaitForExit(10_000))
+        {
+            process.Kill();
+            throw new BackendConnectionException("本地模型设置没有及时响应，请重新打开设置向导。");
+        }
+        if (process.ExitCode != 0)
+            throw new BackendConnectionException("无法读取或应用本地模型设置。");
+        return process.StandardOutput.ReadToEnd().Trim();
+    }
+
     private bool HasLocalListener()
     {
         // Windows may retry a connection to an unused port longer than the HTTP probe timeout.
@@ -86,16 +163,25 @@ internal sealed class BackendConnection(DesktopOptions options) : IDisposable
             $"本机端口 {options.Port} 已在使用。如果旧版 XunHub 正在运行，请先退出，再点击重试。");
     }
 
-    private Process Start()
+    private ProcessStartInfo PythonLaunch()
     {
         string python = Path.Combine(options.ProjectDirectory, ".venv", "Scripts", "python.exe");
         var launch = new ProcessStartInfo
         {
-            FileName = File.Exists(python) ? python : "python.exe",
+            FileName = options.IsPackaged ? options.BundledPythonPath : File.Exists(python) ? python : "python.exe",
             WorkingDirectory = options.ProjectDirectory,
             UseShellExecute = false,
             CreateNoWindow = true,
         };
+        // Never let the interpreter or its `sys.executable -m ...` children write
+        // bytecode caches into the install directory, which would break reinstalling.
+        launch.Environment["PYTHONDONTWRITEBYTECODE"] = "1";
+        return launch;
+    }
+
+    private Process Start()
+    {
+        var launch = PythonLaunch();
         string[] runtimeArguments =
         [
             "-m", "xunhub.runtime",
@@ -107,10 +193,10 @@ internal sealed class BackendConnection(DesktopOptions options) : IDisposable
         ];
         foreach (string argument in runtimeArguments)
             launch.ArgumentList.Add(argument);
-        if (options.ConfigPath is not null)
+        if (options.IsPackaged || options.ConfigPath is not null)
         {
             launch.ArgumentList.Add("--config");
-            launch.ArgumentList.Add(options.ConfigPath);
+            launch.ArgumentList.Add(options.EffectiveConfigPath);
         }
         try
         {

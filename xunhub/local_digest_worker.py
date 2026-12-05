@@ -39,9 +39,9 @@ def _day(value):
 
 
 class DigestWorker:
-    def __init__(self, digest, *, enabled, hour=None, clock=_now, close_model=None, urgent=None,
+    def __init__(self, digest, *, enabled, clock=_now, close_model=None, urgent=None,
                  on_battery=None, refresh_hours=5, battery_policy='keep_running'):
-        self.digest, self.enabled, self.hour, self.clock = digest, enabled, hour, clock
+        self.digest, self.enabled, self.clock = digest, enabled, clock
         self.close_model = close_model
         self.urgent = urgent if enabled else None
         self._power_check = on_battery

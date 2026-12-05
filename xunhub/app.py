@@ -155,7 +155,7 @@ def create_app(data_dir=None, settings=None, *, desktop_host=False):
     hub = HubService(store)
     monitor_registry = MonitorRegistry(store)
     monitor_accounts = _monitor_accounts(settings, monitor_registry)
-    shadow_router, shadow = create_shadow_router(data_path)
+    shadow_router, shadow = create_shadow_router(data_path, settings.shadow.enabled)
     (digest_router, digest_worker, digest, close_model) = create_local_digest_feature(
         store, monitor_accounts, settings.local_digest,
         include_media_text=settings.media.include_ocr_in_digest)

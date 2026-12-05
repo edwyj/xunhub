@@ -218,7 +218,7 @@
 }
 .digest-segment[aria-pressed="true"] {
   background: var(--brief-highlight-active); color: var(--brief-segment-ink);
-  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--brief-accent) 55%, var(--brief-line));
+  text-decoration: underline; text-decoration-color: var(--brief-urgent);
   text-decoration-thickness: 1.5px; text-underline-offset: 4px;
 }
 .digest-segment.is-change {
