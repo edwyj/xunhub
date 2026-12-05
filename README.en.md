@@ -28,7 +28,7 @@ Assignments drop in class groups, sign-up links scatter across club chats, a 16:
 
 https://github.com/user-attachments/assets/baa267ab-9277-4d92-98b0-d98ee0174136
 
-> Full 4m32s recording of the native Windows desktop app (Chinese voiceover & subtitles), walking through live CPU-based daily digest generation, cross-day reschedule evidence tracing, task completion tracking, missed-notice entry & local preferences, unified multi-channel inbox, native account onboarding & interactive walkthrough, model scheduling, and real-time dark/light theme switching.
+> Full 4m32s recording of the native Windows desktop app (Chinese voiceover & subtitles), walking through live CPU-based daily digest generation, cross-day reschedule evidence tracing, task completion tracking, missed-notice entry & local preferences, unified multi-channel inbox, native account onboarding & interactive walkthrough, model scheduling, and real-time dark/light theme switching. The inline player uses a compressed preview; for the full 1080p HD original, download it from the [v0.2.1 Release](https://github.com/edwyj/xunhub/releases/tag/v0.2.1).
 
 ## How XunHub works
 
