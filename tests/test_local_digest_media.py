@@ -2,18 +2,23 @@
 import json
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from xunhub.local_digest import LocalDigest
 from xunhub.local_digest_summary import _message_row
 from xunhub.media_service import SCHEMA as MEDIA_SCHEMA
 from xunhub.models import Attachment, IncomingEvent, MediaRef
+from xunhub.notice_validity import CHINA
 from xunhub.store import Store
 
 MD5 = '423a2b2ad581b1055136945a7475faec'
 ACCOUNT = '10000'
 SOURCE = 'qq:10001'
+# The message falls on different dates in UTC and the digest's timezone.
+MESSAGE_TIME = datetime(2026, 12, 5, 17, 20, tzinfo=timezone.utc)
+DIGEST_TIME = MESSAGE_TIME.astimezone(CHINA) + timedelta(minutes=5)
+DIGEST_DAY = DIGEST_TIME.date().isoformat()
 
 
 def file_event(message_id='nt:9'):
@@ -21,7 +26,7 @@ def file_event(message_id='nt:9'):
                          message_id=message_id, capture_method='qq_db', completeness='partial',
                          content='[文件]', raw={'account_id': ACCOUNT},
                          attachments=[Attachment(kind='file', name='资料.pdf', status='card_only')],
-                         original_timestamp=datetime.now(timezone.utc))
+                         original_timestamp=MESSAGE_TIME)
 
 
 def image_event(message_id='nt:1', text='[图片]'):
@@ -30,7 +35,7 @@ def image_event(message_id='nt:1', text='[图片]'):
                          content=text, raw={'account_id': ACCOUNT},
                          attachments=[Attachment(kind='image', name='图片', status='unparsed',
                                                  media=MediaRef(platform='qq', md5=MD5))],
-                         original_timestamp=datetime.now(timezone.utc))
+                         original_timestamp=MESSAGE_TIME)
 
 
 class DigestMediaTests(unittest.TestCase):
@@ -46,7 +51,7 @@ class DigestMediaTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def digest(self, **kwargs):
-        return LocalDigest(self.store, {'qq': ACCOUNT}, **kwargs)
+        return LocalDigest(self.store, {'qq': ACCOUNT}, clock=lambda: DIGEST_TIME, **kwargs)
 
     def add_ocr(self, text='签到截止 19:30'):
         with self.store.connection() as db:
@@ -60,8 +65,7 @@ class DigestMediaTests(unittest.TestCase):
 
     def state(self, digest=None):
         with self.store.connection() as db:
-            return (digest or self.digest())._state(db, datetime.now().date().isoformat(),
-                                                    datetime.now(timezone.utc))
+            return (digest or self.digest())._state(db, DIGEST_DAY, DIGEST_TIME)
 
     def test_media_text_enters_summary_window_marked(self):
         self.add_ocr()
@@ -120,34 +124,28 @@ class DigestMediaTests(unittest.TestCase):
 
 class TransportRaceTests(unittest.TestCase):
     def test_disabling_mid_batch_does_not_raise_attribute_error(self):
-        import tempfile
-        from pathlib import Path
-        from datetime import datetime, timezone
-        from xunhub.local_digest import LocalDigest
-        from xunhub.notice_validity import CHINA
-        from xunhub.store import Store
-
         class Vanishing:
             def __init__(self, digest):
                 self.digest = digest
 
             def request_json(self, payload):
                 self.digest.transport = None
-                return {'entries': []}
+                return {'entries': []}, {}
 
         with tempfile.TemporaryDirectory() as tmp:
             store = Store(Path(tmp) / 'x.sqlite3')
             with store.connection() as db:
                 db.execute("INSERT INTO monitor_targets VALUES(?,?,?,?,?,1,0,NULL)",
                            ('qq', ACCOUNT, 'group', '10001', '虚构群'))
-            store.save_event(image_event())
-            digest = LocalDigest(store, {'qq': ACCOUNT}, model='m')
+            store.save_event(IncomingEvent(
+                platform='qq', source_id=SOURCE, source_name='虚构群', message_id='nt:10',
+                capture_method='qq_db', completeness='full', content='校园讲座开放。',
+                raw={'account_id': ACCOUNT}, original_timestamp=MESSAGE_TIME,
+            ))
+            digest = LocalDigest(store, {'qq': ACCOUNT}, model='m', clock=lambda: DIGEST_TIME)
             digest.transport = Vanishing(digest)
-            day = datetime.now(timezone.utc).astimezone(CHINA).date().isoformat()
-            try:
-                digest.run_batch(day)
-            except AttributeError as error:
-                self.fail(f'run_batch raised AttributeError: {error}')
+            self.assertTrue(digest.run_batch(DIGEST_DAY))
+            self.assertIsNone(digest.transport)
 
 
 if __name__ == '__main__':
