@@ -8,16 +8,18 @@
   <link rel="icon" href="/static/favicon-light.svg?v=logo-c4" type="image/svg+xml" media="(prefers-color-scheme: light)">
   <link rel="icon" href="/static/favicon.svg?v=logo-c4" type="image/svg+xml" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/static/favicon.svg?v=logo-c4" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/style.css?v=hairline-scroll">
+  <link rel="stylesheet" href="/static/style.css?v=source-accounts">
   <link rel="stylesheet" href="/static/brief-theme.css?v=input-focus-fix">
-  <link rel="stylesheet" href="/static/digest.css?v=amber-selection">
+  <link rel="stylesheet" href="/static/digest.css?v=digest-empty4">
+  <link rel="stylesheet" href="/static/onboarding.css?v=guide-1">
   <script src="/static/dialog-ux.js?v=ux-polish" defer></script>
   <script src="/static/media-view.js?v=message-pictures-v2" defer></script>
   <script src="/static/digest-feedback.js?v=unified-brief-drawer" defer></script>
   <script src="/static/reading-position.js?v=session-reading-position" defer></script>
   <script src="/static/navigation-cache.js?v=warm-navigation" defer></script>
-  <script src="/static/digest.js?v=cross-day-memory1" defer blocking="render"></script>
-  <script src="/static/listen.js?v=source-list" defer></script>
+  <script src="/static/digest.js?v=digest-empty2" defer blocking="render"></script>
+  <script src="/static/listen.js?v=source-accounts" defer></script>
+  <script src="/static/onboarding.js?v=guide-1" defer></script>
   <script src="/static/model-settings.js?v=ux-polish" defer></script>
   <script src="/static/reminder-settings.js?v=reminder-panel" defer></script>
 </head>
@@ -35,6 +37,7 @@
         <a href="/inbox"><span class="nav-label">收件箱</span></a>
       </nav>
       <div class="site-tools" role="group" aria-label="页面工具">
+        <button type="button" id="open-guide" class="guide-tool" title="重新查看使用指引">使用指引</button>
         <button type="button" id="monitor-button" aria-haspopup="dialog" aria-controls="monitor-dialog">消息来源</button>
         <button type="button" id="open-model-settings" aria-haspopup="dialog" aria-controls="model-settings">整理与模型</button>
         <button type="button" id="open-reminder-settings" class="reminder-tool" aria-label="桌面提醒"
@@ -95,6 +98,10 @@
       <div id="digest-workspace" class="digest-workspace">
         <div id="digest-content" class="digest-content" role="region" aria-label="摘要内容" tabindex="0">
           <p class="digest-status" id="digest-status" role="status">正在读取摘要…</p>
+          <div id="digest-empty" class="digest-empty-state" hidden>
+            <h2 class="digest-empty-title" id="digest-empty-title"></h2>
+            <p class="digest-empty-copy" id="digest-empty-copy"></p>
+          </div>
           <p class="error-banner" id="digest-error" role="status" hidden></p>
           <p class="error-banner" id="digest-feedback-error" role="alert" hidden></p>
           <p class="sr-only" id="digest-feedback-status" role="status"></p>

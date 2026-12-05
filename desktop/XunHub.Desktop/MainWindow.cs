@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -28,7 +30,10 @@ internal sealed class MainWindow : Form
     private const uint RedrawInvalidate = 0x0001;
     private const uint RedrawFrame = 0x0400;
 
-    private readonly Func<CancellationToken, Task<Uri>> connect;
+    private readonly DesktopOptions options;
+    private readonly BackendConnection backend;
+    private readonly AccountDiscovery discovery;
+    private readonly bool openSourcesOnStart;
     private readonly CancellationTokenSource lifetime = new();
     private readonly TableLayoutPanel statusPanel;
     private readonly Label statusLabel;
@@ -41,10 +46,15 @@ internal sealed class MainWindow : Form
     private ulong? initialNavigationId;
     private bool loading;
     private bool waitingForInitialNavigation;
+    private bool pendingSourcesOpen;
+    private readonly SemaphoreSlim accountChanges = new(1, 1);
 
-    public MainWindow(Func<CancellationToken, Task<Uri>> connect)
+    public MainWindow(DesktopOptions options, BackendConnection backend, bool openSourcesOnStart)
     {
-        this.connect = connect;
+        this.options = options;
+        this.backend = backend;
+        this.openSourcesOnStart = openSourcesOnStart;
+        discovery = new AccountDiscovery(options);
         Text = "XunHub";
         var (_, initialSystemDark) = ReadThemePreference();
         currentBigIcon = LoadEmbeddedIcon(initialSystemDark ? DarkIconResource : LightIconResource, SystemInformation.IconSize);
@@ -257,8 +267,10 @@ internal sealed class MainWindow : Form
         var errorMessage = "暂时连不上 XunHub，请稍后重试。";
         try
         {
-            var address = await connect(cancellationToken);
+            var address = await backend.ConnectAsync(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            if (openSourcesOnStart)
+                address = new Uri(address, "?view=monitor");
             if (!address.IsAbsoluteUri || address.Scheme != Uri.UriSchemeHttp ||
                 address.Host != "127.0.0.1" || address.Port <= 0 || address.UserInfo.Length != 0)
             {
@@ -318,12 +330,14 @@ internal sealed class MainWindow : Form
 
         var core = view.CoreWebView2;
         core.Settings.AreHostObjectsAllowed = false;
-        core.Settings.IsWebMessageEnabled = false;
+        // Messages only flow between this host and the local XunHub page.
+        core.Settings.IsWebMessageEnabled = true;
         core.Settings.AreDevToolsEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
         core.NavigationStarting += OnNavigationStarting;
         core.FrameNavigationStarting += (_, args) => args.Cancel = !IsSameOrigin(args.Uri);
         core.NavigationCompleted += OnNavigationCompleted;
+        core.WebMessageReceived += OnWebMessageReceived;
         core.NewWindowRequested += OnNewWindowRequested;
         core.LaunchingExternalUriScheme += (_, args) => args.Cancel = true;
         core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
@@ -359,6 +373,323 @@ internal sealed class MainWindow : Form
 
         statusPanel.Hide();
         webView?.Focus();
+        if (pendingSourcesOpen)
+            ShowSources();
+    }
+
+    public void ShowSources()
+    {
+        if (lifetime.IsCancellationRequested)
+            return;
+        if (webView?.CoreWebView2 is null || waitingForInitialNavigation)
+        {
+            pendingSourcesOpen = true;
+            return;
+        }
+
+        pendingSourcesOpen = false;
+        PostJson(new JsonObject { ["type"] = "xunhub:sources-open" });
+    }
+
+    private async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (!IsSameOrigin(e.Source))
+            return;
+
+        JsonObject? message;
+        try
+        {
+            message = JsonNode.Parse(e.WebMessageAsJson) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+        if (message is null || StringValue(message, "type") != "xunhub:sources")
+            return;
+
+        string id = StringValue(message, "id");
+        string command = StringValue(message, "command");
+        string platform = StringValue(message, "platform");
+        if (id.Length is 0 or > 64)
+            return;
+        switch (command)
+        {
+            case "state":
+                ReplyState(id);
+                break;
+            case "discover":
+                await DiscoverAsync(id, platform);
+                break;
+            case "choose":
+                await ChooseFolderAsync(id, platform);
+                break;
+            case "save":
+                await SaveAccountAsync(id, platform, StringValue(message, "path"));
+                break;
+            case "disconnect":
+                await DisconnectAccountAsync(id, platform);
+                break;
+        }
+    }
+
+    private void ReplyState(string id)
+    {
+        try
+        {
+            Reply(id, "state", new JsonObject { ["ok"] = true, ["platforms"] = PlatformState() });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Reply(id, "state", Failure("config_invalid", error.Message));
+        }
+    }
+
+    private async Task DiscoverAsync(string id, string platform)
+    {
+        try
+        {
+            var candidates = await Task.Run(() => discovery.Discover(platform));
+            var list = new JsonArray();
+            foreach (AccountCandidate candidate in candidates)
+                list.Add(new JsonObject { ["path"] = candidate.Path, ["account"] = candidate.Account });
+            Reply(id, "discover", new JsonObject { ["ok"] = true, ["candidates"] = list });
+        }
+        catch (AccountDiscoveryException error)
+        {
+            Reply(id, "discover", Failure(error.Code, "暂时无法自动查找账号。"));
+        }
+        catch (Exception)
+        {
+            Reply(id, "discover", Failure("account_discovery_failed", "暂时无法自动查找账号。"));
+        }
+    }
+
+    private async Task ChooseFolderAsync(string id, string platform)
+    {
+        if (platform is not ("qq" or "wechat"))
+        {
+            Reply(id, "choose", Failure("platform_invalid", "请选择要接入的消息平台。"));
+            return;
+        }
+
+        using var dialog = new FolderBrowserDialog
+        {
+            Description = platform == "qq" ? "选择 QQ 账号文件夹" : "选择微信账号文件夹",
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = false,
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            Reply(id, "choose", Failure("cancelled", ""));
+            return;
+        }
+
+        string path = dialog.SelectedPath;
+        try
+        {
+            string account = await Task.Run(() => discovery.Validate(platform, path));
+            Reply(id, "choose", new JsonObject { ["ok"] = true, ["path"] = path, ["account"] = account });
+        }
+        catch (AccountDiscoveryException error)
+        {
+            Reply(id, "choose", Failure(error.Code, "这个文件夹里没有找到对应的账号数据，请重新选择。"));
+        }
+        catch (Exception)
+        {
+            Reply(id, "choose", Failure("account_discovery_failed", "这个文件夹里没有找到对应的账号数据，请重新选择。"));
+        }
+    }
+
+    private async Task SaveAccountAsync(string id, string platform, string path)
+    {
+        if (platform is not ("qq" or "wechat") || path.Length == 0)
+        {
+            Reply(id, "save", Failure("binding_invalid", "请先选择有效的账号文件夹。"));
+            return;
+        }
+
+        await ChangeAccountAsync(id, "save", platform,
+            () =>
+            {
+                discovery.Validate(platform, path);
+                SetupConfiguration.SavePlatform(options, platform, path);
+            },
+            Path.GetFileName(Path.TrimEndingDirectorySeparator(path)),
+            "接入设置没有生效，已恢复原来的账号。请稍后重试。");
+    }
+
+    private async Task DisconnectAccountAsync(string id, string platform)
+    {
+        if (platform is not ("qq" or "wechat"))
+        {
+            Reply(id, "disconnect", Failure("platform_invalid", "请选择要解除接入的消息平台。"));
+            return;
+        }
+
+        await ChangeAccountAsync(id, "disconnect", platform,
+            () => SetupConfiguration.DisablePlatform(options, platform),
+            "",
+            "解除没有生效，已恢复原来的接入。请稍后重试。");
+    }
+
+    // Account changes rewrite one shared config and restart the same backend.
+    // Serialize the whole read, write, reload and rollback sequence so a save on
+    // one platform cannot overwrite a save on the other or race its reload.
+    private async Task ChangeAccountAsync(string id, string command, string platform,
+        Action apply, string account, string reloadFailureMessage)
+    {
+        try
+        {
+            await accountChanges.WaitAsync(lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        try
+        {
+            string configPath = options.EffectiveConfigPath;
+            string? previous;
+            try
+            {
+                previous = File.Exists(configPath) ? File.ReadAllText(configPath) : null;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Reply(id, command, Failure("config_invalid", "现有配置无法读取，请检查配置文件。"));
+                return;
+            }
+
+            try
+            {
+                await Task.Run(apply);
+            }
+            catch (AccountDiscoveryException error)
+            {
+                Reply(id, command, Failure(error.Code, "账号文件夹已经变化，请重新选择。"));
+                return;
+            }
+            catch (InvalidDataException error)
+            {
+                Reply(id, command, Failure("binding_invalid", error.Message));
+                return;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Reply(id, command, Failure("save_failed", "无法保存接入设置，请确认目录仍可访问。"));
+                return;
+            }
+
+            try
+            {
+                await backend.ReloadAsync(lifetime.Token);
+            }
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception)
+            {
+                RestoreConfig(configPath, previous);
+                try
+                {
+                    await backend.ReloadAsync(lifetime.Token);
+                }
+                catch (Exception)
+                {
+                    // The restored config will be applied on the next manual retry.
+                }
+                Reply(id, command, Failure("reload_failed", reloadFailureMessage));
+                return;
+            }
+
+            try
+            {
+                Reply(id, command, new JsonObject
+                {
+                    ["ok"] = true,
+                    ["platform"] = platform,
+                    ["account"] = account,
+                    ["platforms"] = PlatformState(),
+                });
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                Reply(id, command, new JsonObject { ["ok"] = true, ["platform"] = platform });
+            }
+        }
+        finally
+        {
+            accountChanges.Release();
+        }
+    }
+
+    private JsonObject PlatformState()
+    {
+        var platforms = new JsonObject();
+        foreach ((string platform, PlatformBinding binding) in SetupConfiguration.LoadState(options))
+        {
+            platforms[platform] = new JsonObject
+            {
+                ["configured"] = binding.Configured,
+                ["account"] = binding.Account,
+            };
+        }
+        return platforms;
+    }
+
+    private static JsonObject Failure(string code, string message) => new()
+    {
+        ["ok"] = false,
+        ["code"] = code,
+        ["message"] = message,
+    };
+
+    private void Reply(string id, string command, JsonObject payload)
+    {
+        var reply = new JsonObject
+        {
+            ["type"] = "xunhub:sources-reply",
+            ["id"] = id,
+            ["command"] = command,
+        };
+        foreach ((string key, JsonNode? value) in payload)
+            reply[key] = value?.DeepClone();
+        PostJson(reply);
+    }
+
+    private void PostJson(JsonObject message)
+    {
+        try
+        {
+            webView?.CoreWebView2?.PostWebMessageAsJson(message.ToJsonString());
+        }
+        catch (InvalidOperationException)
+        {
+            // The WebView can be torn down while a reply is being prepared.
+        }
+    }
+
+    private static string StringValue(JsonObject message, string field) =>
+        message[field] is JsonValue value && value.TryGetValue(out string? text) ? text ?? "" : "";
+
+    private static void RestoreConfig(string path, string? previous)
+    {
+        try
+        {
+            if (previous is null)
+            {
+                File.Delete(path);
+                return;
+            }
+            File.WriteAllText(path, previous);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The caller still reports the reload failure; a later retry rewrites the config.
+        }
     }
 
     private void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)

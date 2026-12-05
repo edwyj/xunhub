@@ -28,6 +28,7 @@ from .notice_validity import CHINA
 from .service import HubService
 from .store import Store
 from .shadow_api import create_shadow_router
+from .ui_state import UiStateStore
 
 MAX_BODY = 256 * 1024
 
@@ -129,6 +130,18 @@ class MonitorSelectionInput(BaseModel):
     revision: int | None = Field(default=None, ge=0, strict=True)
 
 
+class OnboardingInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    status: Literal['pending', 'paused', 'skipped', 'done']
+    step: int = Field(ge=0, le=5, strict=True)
+
+
+class UiStateInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    sources_intro_shown: bool | None = Field(default=None, strict=True)
+    onboarding: OnboardingInput | None = None
+
+
 def _monitor_accounts(settings, registry):
     accounts = {}
     if settings.qq_database.enabled:
@@ -152,6 +165,7 @@ def create_app(data_dir=None, settings=None, *, desktop_host=False):
     settings = settings or Settings.load()
     data_path = Path(data_dir or ROOT / 'data')
     store = Store(data_path / 'xunhub.sqlite3')
+    ui_state = UiStateStore(data_path)
     hub = HubService(store)
     monitor_registry = MonitorRegistry(store)
     monitor_accounts = _monitor_accounts(settings, monitor_registry)
@@ -308,6 +322,18 @@ def create_app(data_dir=None, settings=None, *, desktop_host=False):
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
         return monitoring()
+
+    @app.get('/api/ui-state')
+    def get_ui_state():
+        return ui_state.load()
+
+    @app.put('/api/ui-state')
+    def put_ui_state(data: UiStateInput):
+        patch = data.model_dump(exclude_none=True)
+        try:
+            return ui_state.update(patch)
+        except ValueError:
+            raise HTTPException(422, '新手引导状态无效') from None
 
     @app.get('/api/sources')
     def sources(status_only: bool = False):

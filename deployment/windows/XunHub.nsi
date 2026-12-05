@@ -7,6 +7,7 @@ SetCompressor zlib
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
 !include "WinVer.nsh"
+!include "nsDialogs.nsh"
 !include "x64.nsh"
 !include "${BYTECODE_CLEANUP}"
 !include "${INSTALL_GUARD}"
@@ -30,13 +31,22 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "XunHub contributors"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\XunHub.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "打开 XunHub"
 !insertmacro MUI_PAGE_DIRECTORY
+Page custom ShortcutsPageCreate ShortcutsPageLeave
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
+UninstPage custom un.DataPageCreate un.DataPageLeave
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
 Var NoIntegration
+Var CreateDesktopShortcut
+Var CreateStartMenuShortcut
+Var DesktopShortcutCheckbox
+Var StartMenuShortcutCheckbox
+Var DeleteUserData
+Var DataCheckbox
+Var DataCheckboxLabel
 
 Function .onInit
   ${IfNot} ${AtLeastWin10}
@@ -44,12 +54,74 @@ Function .onInit
     MessageBox MB_ICONSTOP "XunHub 需要 64 位 Windows 10 或更高版本。" /SD IDOK
     Abort
   ${EndIf}
+  StrCpy $CreateDesktopShortcut 1
+  StrCpy $CreateStartMenuShortcut 1
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "/NOINTEGRATION" $1
   ${IfNot} ${Errors}
     StrCpy $NoIntegration 1
   ${EndIf}
+FunctionEnd
+
+Function un.onInit
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/NOINTEGRATION" $1
+  ${IfNot} ${Errors}
+    StrCpy $NoIntegration 1
+  ${EndIf}
+  ; Silent uninstall keeps user data unless /DELETEUSERDATA is passed explicitly.
+  ClearErrors
+  ${GetOptions} $0 "/DELETEUSERDATA" $1
+  ${IfNot} ${Errors}
+    StrCpy $DeleteUserData 1
+  ${EndIf}
+FunctionEnd
+
+Function ShortcutsPageCreate
+  ${If} $NoIntegration == 1
+    Abort
+  ${EndIf}
+  !insertmacro MUI_HEADER_TEXT "选择快捷方式" "选择安装完成后在哪里创建 XunHub 的入口。"
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateCheckbox} 0 0u 100% 12u "创建桌面快捷方式"
+  Pop $DesktopShortcutCheckbox
+  ${NSD_SetState} $DesktopShortcutCheckbox $CreateDesktopShortcut
+  ${NSD_CreateCheckbox} 0 20u 100% 12u "创建开始菜单快捷方式"
+  Pop $StartMenuShortcutCheckbox
+  ${NSD_SetState} $StartMenuShortcutCheckbox $CreateStartMenuShortcut
+  ${NSD_CreateLabel} 0 44u 100% 36u "快捷方式指向 $INSTDIR\XunHub.exe；卸载时会一并移除。"
+  Pop $0
+  nsDialogs::Show
+FunctionEnd
+
+Function ShortcutsPageLeave
+  ${NSD_GetState} $DesktopShortcutCheckbox $CreateDesktopShortcut
+  ${NSD_GetState} $StartMenuShortcutCheckbox $CreateStartMenuShortcut
+FunctionEnd
+
+Function un.DataPageCreate
+  !insertmacro MUI_HEADER_TEXT "本机数据" "卸载会删除 XunHub 程序和快捷方式，个人数据可以单独保留。"
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateCheckbox} 0 0u 100% 12u "同时删除本机的个人数据与配置"
+  Pop $DataCheckbox
+  ${NSD_SetState} $DataCheckbox $DeleteUserData
+  ${NSD_CreateLabel} 0 24u 100% 52u "包括消息记录、摘要、账号接入和界面设置，位于 $LOCALAPPDATA\XunHub。删除后无法恢复。$\r$\n不勾选时会保留这些数据，重新安装后可以继续使用。"
+  Pop $DataCheckboxLabel
+  nsDialogs::Show
+FunctionEnd
+
+Function un.DataPageLeave
+  ${NSD_GetState} $DataCheckbox $DeleteUserData
 FunctionEnd
 
 Function .onVerifyInstDir
@@ -154,12 +226,29 @@ Section "XunHub"
   SetCompress auto
 
   SetOutPath "$INSTDIR"
+  SetShellVarContext current
+  ${If} $NoIntegration != 1
+    ; Installs from before the message-source dialog added a separate settings entry.
+    Delete "${START_MENU}\XunHub 设置.lnk"
+    Delete "$INSTDIR\XunHub.isolated"
+  ${Else}
+    ; An isolated install must not create or remove host shortcuts. The marker
+    ; lets its uninstaller leave the host's integration alone as well.
+    FileOpen $0 "$INSTDIR\XunHub.isolated" w
+    ${IfNot} ${Errors}
+      FileWrite $0 "isolated"
+      FileClose $0
+    ${EndIf}
+  ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   ${If} $NoIntegration != 1
-    SetShellVarContext current
-    CreateDirectory "${START_MENU}"
-    CreateShortcut "${START_MENU}\XunHub.lnk" "$INSTDIR\XunHub.exe"
-    CreateShortcut "${START_MENU}\XunHub 设置.lnk" "$INSTDIR\XunHub.exe" "--setup"
+    ${If} $CreateStartMenuShortcut == 1
+      CreateDirectory "${START_MENU}"
+      CreateShortcut "${START_MENU}\XunHub.lnk" "$INSTDIR\XunHub.exe"
+    ${EndIf}
+    ${If} $CreateDesktopShortcut == 1
+      CreateShortcut "$DESKTOP\XunHub.lnk" "$INSTDIR\XunHub.exe"
+    ${EndIf}
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "XunHub"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${APP_VERSION}"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\XunHub.exe"
@@ -180,19 +269,40 @@ Section "Uninstall"
   !insertmacro VerifyFileIsIdle "runtime\python\python.exe"
   !insertmacro VerifyFileIsIdle "runtime\llama\llama-server.exe"
   ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "InstallLocation"
-  ${If} $0 == $INSTDIR
+  ${If} $NoIntegration != 1
+  ${AndIf} $0 == $INSTDIR
+  ${AndIfNot} ${FileExists} "$INSTDIR\XunHub.isolated"
     SetShellVarContext current
     Delete "${START_MENU}\XunHub.lnk"
     Delete "${START_MENU}\XunHub 设置.lnk"
     RMDir "${START_MENU}"
+    Delete "$DESKTOP\XunHub.lnk"
     DeleteRegKey HKCU "${UNINSTALL_KEY}"
   ${EndIf}
 
   ; Delete packaged files plus application-generated bytecode caches.
-  ; User profiles and unrelated files remain in place, and user data in
-  ; %LOCALAPPDATA%\XunHub is never touched.
+  ; User profiles remain in place unless the user explicitly chose to remove
+  ; them on the uninstall page (or passed /DELETEUSERDATA for a silent run).
   !insertmacro CleanupBytecodeCaches
   !include "${UNINSTALL_MANIFEST}"
+  Delete "$INSTDIR\XunHub.isolated"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
+
+  ${If} $DeleteUserData == 1
+    ClearErrors
+    ${un.GetFileAttributes} "$LOCALAPPDATA\XunHub" "REPARSE_POINT" $6
+    ${If} ${Errors}
+      ; The profile directory does not exist; nothing to delete.
+    ${ElseIf} $6 == "1"
+      MessageBox MB_ICONINFORMATION "检测到 $LOCALAPPDATA\XunHub 是目录联接或符号链接。为避免删除链接指向的其他位置，已跳过个人数据删除。" /SD IDOK
+    ${Else}
+      RMDir /r "$LOCALAPPDATA\XunHub"
+      ClearErrors
+      ${un.GetFileAttributes} "$LOCALAPPDATA\XunHub" "DIRECTORY" $6
+      ${If} $6 == "1"
+        MessageBox MB_ICONINFORMATION "部分个人数据未能删除（可能仍被其他程序占用）：$LOCALAPPDATA\XunHub。请关闭 XunHub 相关进程后手动删除。" /SD IDOK
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
 SectionEnd

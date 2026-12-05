@@ -25,6 +25,11 @@ internal sealed class BackendConnection(DesktopOptions options) : IDisposable
         if (options.WindowOnly)
             throw new BackendConnectionException("XunHub 后台已停止。请重新打开桌面程序。");
 
+        return await StartAndWaitAsync(cancellationToken);
+    }
+
+    private async Task<Uri> StartAndWaitAsync(CancellationToken cancellationToken)
+    {
         using Process backend = Start();
         var elapsed = Stopwatch.StartNew();
         while (elapsed.Elapsed < TimeSpan.FromSeconds(20))
@@ -37,6 +42,27 @@ internal sealed class BackendConnection(DesktopOptions options) : IDisposable
         }
 
         throw new BackendConnectionException("XunHub 后台未能启动。请检查数据目录中的 desktop-runtime.log 后重试。");
+    }
+
+    public async Task<Uri> ReloadAsync(CancellationToken cancellationToken)
+    {
+        if (HasLocalListener())
+        {
+            if (!await IsReadyAsync(cancellationToken))
+                throw new BackendConnectionException("本机端口已被其他程序占用，暂时无法重新连接。");
+            File.WriteAllText(Path.Combine(options.DataDirectory, "runtime.reload"), string.Empty);
+            var elapsed = Stopwatch.StartNew();
+            while (elapsed.Elapsed < TimeSpan.FromSeconds(12))
+            {
+                if (!HasLocalListener() && RuntimeLockReleased())
+                    break;
+                await Task.Delay(150, cancellationToken);
+            }
+            if (HasLocalListener() || !RuntimeLockReleased())
+                throw new BackendConnectionException("接入设置已经保存，但后台还在重启。请稍后重试。");
+        }
+
+        return await StartAndWaitAsync(cancellationToken);
     }
 
     public async Task StopConfiguredInstanceAsync()

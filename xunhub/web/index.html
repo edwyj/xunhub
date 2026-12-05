@@ -8,15 +8,17 @@
   <link rel="icon" href="/static/favicon-light.svg?v=logo-c4" type="image/svg+xml" media="(prefers-color-scheme: light)">
   <link rel="icon" href="/static/favicon.svg?v=logo-c4" type="image/svg+xml" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/static/favicon.svg?v=logo-c4" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/style.css?v=hairline-scroll">
+  <link rel="stylesheet" href="/static/style.css?v=source-accounts">
   <link rel="stylesheet" href="/static/brief-theme.css?v=input-focus-fix">
   <link rel="stylesheet" href="/static/inbox-brief.css?v=light-polish">
+  <link rel="stylesheet" href="/static/onboarding.css?v=guide-1">
   <script src="/static/dialog-ux.js?v=ux-polish" defer></script>
   <script src="/static/media-view.js?v=message-pictures-v2" defer></script>
   <script src="/static/reading-position.js?v=session-reading-position" defer></script>
   <script src="/static/navigation-cache.js?v=warm-navigation" defer></script>
   <script src="/static/app.js?v=coverage-footer" defer></script>
-  <script src="/static/listen.js?v=source-list" defer></script>
+  <script src="/static/listen.js?v=source-accounts" defer></script>
+  <script src="/static/onboarding.js?v=guide-1" defer></script>
   <script src="/static/model-settings.js?v=ux-polish" defer></script>
   <script src="/static/reminder-settings.js?v=reminder-panel" defer></script>
 </head>
@@ -34,6 +36,7 @@
         <a aria-current="page"><span class="nav-label">收件箱</span></a>
       </nav>
       <div class="site-tools" role="group" aria-label="页面工具">
+        <button type="button" id="open-guide" class="guide-tool" title="重新查看使用指引">使用指引</button>
         <button type="button" id="monitor-button" aria-haspopup="dialog" aria-controls="monitor-dialog">消息来源</button>
         <button type="button" id="open-model-settings" aria-haspopup="dialog" aria-controls="model-settings">整理与模型</button>
         <button type="button" id="open-reminder-settings" class="reminder-tool" aria-label="桌面提醒"

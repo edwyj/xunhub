@@ -1,0 +1,115 @@
+.guide-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+}
+
+.guide-outline {
+  position: fixed;
+  border: 2px solid var(--brief-accent, #a53370);
+  border-radius: 8px;
+  pointer-events: none;
+  transition: left .16s ease, top .16s ease, width .16s ease, height .16s ease;
+}
+
+.guide-bubble {
+  position: fixed;
+  width: 304px;
+  max-width: calc(100vw - 24px);
+  padding: 14px 16px 13px;
+  border: 1px solid var(--brief-line, #ccc4c6);
+  border-radius: 10px;
+  background: var(--brief-panel, #fffdfb);
+  color: var(--brief-text, #3e393c);
+  box-shadow: 0 14px 40px #1011143d;
+  pointer-events: auto;
+}
+
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+
+.guide-progress {
+  color: var(--brief-muted, #635d62);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+}
+
+.guide-close {
+  display: grid;
+  flex: none;
+  width: 32px;
+  min-height: 32px;
+  margin: -6px -8px -6px 0;
+  padding: 0;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--brief-muted, #635d62);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.guide-close:hover {
+  background: var(--brief-accent-wash, #f1ebee);
+  color: var(--brief-ink, #211e21);
+}
+
+.guide-bubble h2 {
+  margin: 0;
+  color: var(--brief-ink, #211e21);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.guide-bubble p {
+  margin: 5px 0 0;
+  color: var(--brief-text, #3e393c);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.guide-actions .text-button {
+  padding-inline: 6px;
+  font-size: 12px;
+}
+
+.guide-actions-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.guide-actions .primary {
+  border-color: var(--brief-accent, #a53370);
+  background-color: var(--brief-accent-wash, #f1ebee);
+  background-image: none;
+  color: var(--brief-accent, #a53370);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.guide-actions .quiet {
+  font-size: 12px;
+}
+
+@media (max-width: 560px) {
+  .guide-bubble {
+    width: calc(100vw - 24px);
+  }
+}

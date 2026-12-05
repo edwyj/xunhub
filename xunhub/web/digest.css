@@ -158,6 +158,26 @@
 }
 .digest-content { display: flex; flex-direction: column; min-width: 0; gap: 8px; padding-inline-end: 10px; }
 .digest-status:empty { display: none; }
+.digest-empty-state {
+  display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0; padding: clamp(24px, 5vh, 52px) 24px clamp(72px, 16vh, 164px); text-align: center;
+  margin-inline-end: -10px; /* 抵消 .digest-content 的 10px 右内边距，让文字块真正居中 */
+}
+/* 两栏版式里让文字块对准整页视觉中心：右内边距多留半个侧栏宽，块整体左移；上下不对称内边距再略微上移。 */
+@media (min-width: 851px) {
+  .digest-empty-state { padding-inline: 24px calc(24px + 185px); }
+}
+@media (min-width: 681px) and (max-width: 850px) {
+  .digest-empty-state { padding-inline: 24px calc(24px + 140px); }
+}
+.digest-content:has(#digest-ongoing:not([hidden])) .digest-empty-state {
+  flex: none; justify-content: flex-start; padding: 28px 24px 22px;
+}
+.digest-empty-title { margin: 0; color: var(--brief-ink); font-size: clamp(18px, 2.2vh, 22px); font-weight: 650; line-height: 1.4; }
+.digest-empty-copy {
+  max-width: 33em; margin: 9px 0 0; color: var(--brief-muted);
+  font-size: 14px; line-height: 1.75; text-wrap: balance;
+}
 .digest-status-footnote { order: 1; margin-top: 6px; font-size: 12px; }
 .digest-compression-lead {
   margin: 0 0 6px;

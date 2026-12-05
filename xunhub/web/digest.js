@@ -15,6 +15,9 @@
   const dateLabel = $('digest-date-label');
   const returnToday = $('digest-today');
   const refresh = $('digest-refresh');
+  const emptyPanel = $('digest-empty');
+  const emptyTitle = $('digest-empty-title');
+  const emptyCopy = $('digest-empty-copy');
   const reload = $('digest-last-checked');
   const workspace = $('digest-workspace');
   const reader = $('digest-content');
@@ -866,6 +869,31 @@
     if (!dialog.open || source?.id !== editingSource?.id) editSource(source);
   }
 
+  function renderEmpty(value) {
+    const empty = Boolean(value) && value.status === 'ready' && value.mode !== 'topics';
+    emptyPanel.hidden = !empty;
+    $('digest-status').classList.toggle('sr-only', empty);
+    if (!empty) return;
+    const today = value.day === (value.today || dateInput.max);
+    const scanned = Number(value.scanned) || 0;
+    const pending = Number(value.pending) || 0;
+    let title = today ? '今天还没有综合摘要' : '这一天还没有综合摘要';
+    let copy = today
+      ? '接入的会话收到新消息后，XunHub 会先在本机整理，把值得处理的内容汇总在这里'
+      : '这一天的会话没有收到新消息，可以切换到其他日期查看';
+    if (!(value.sources || []).length) {
+      title = '还没有可整理的会话';
+      copy = '先在「消息来源」接入微信或 QQ，关注需要留意的会话，摘要会参考这些会话生成';
+    } else if (scanned || pending) {
+      const parts = [];
+      if (scanned) parts.push(`已在本机整理 ${scanned} 条消息`);
+      if (pending) parts.push(`另有 ${pending} 条待整理`);
+      copy = `${parts.join('，')}。点「整理摘要」生成${today ? '今天' : '这一天'}的重点`;
+    }
+    if (emptyTitle.textContent !== title) emptyTitle.textContent = title;
+    if (emptyCopy.textContent !== copy) emptyCopy.textContent = copy;
+  }
+
   function render(value, {preview = false} = {}) {
     renderEdition(value.day, preview ? dateInput.max : value.today, value.edition);
     const showLeadCount = renderResult(value);
@@ -881,6 +909,7 @@
       : (value.status === 'ready' && !empty && countsLine ? countsLine : [status, countsLine].filter(Boolean).join(' '));
     $('digest-status').classList.toggle('digest-status-footnote', value.mode === 'topics' && value.status === 'ready');
     if ($('digest-status').textContent !== line) $('digest-status').textContent = line;
+    renderEmpty(preview ? null : value);
     if (!preview) renderSources(value);
   }
 
@@ -1100,6 +1129,7 @@
     const attempt = {day: snapshot.day, until: Date.now() + 180_000};
     generation = attempt;
     updateControls();
+    renderEmpty(null);
     errorText('digest-error');
     try {
       const result = await request(`/api/digest/refresh${query(attempt.day)}`, {method: 'POST'});
@@ -1143,6 +1173,7 @@
     $('digest-generated').textContent = '';
     errorText('digest-feedback-error');
     $('digest-feedback-status').textContent = '';
+    renderEmpty(null);
     $('digest-status').textContent = `正在读取 ${selected} 的摘要…`;
     errorText('digest-error');
     updateControls();

@@ -81,7 +81,7 @@ function button(label) { return rows().find(row => row.tag === 'button' && row.t
 function messages() { return rows().map(row => row.textContent).join(' '); }
 
 (async () => {
-  vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), {document, fetch, AbortSignal, CustomEvent, URLSearchParams, location: {search: ''}});
+  vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), {document, fetch, AbortSignal, CustomEvent, URLSearchParams, window: {}, location: {search: ''}});
   assert.doesNotMatch(dialogMarkup, /其他接收记录|按编号添加/);
   assert.equal(document.getElementById('monitor-form'), null);
   await id('monitor-button').emit('click');

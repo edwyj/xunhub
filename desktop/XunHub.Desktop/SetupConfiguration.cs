@@ -6,97 +6,141 @@ using System.Text.Json.Nodes;
 
 namespace XunHub.Desktop;
 
-internal sealed record SetupConfiguration(
-    string QqDirectory, string WechatDirectory, bool LocalDigestEnabled, string ServerFile, string ModelFile)
+internal sealed record PlatformBinding(bool Configured, string Account)
 {
-    public static SetupConfiguration Load(DesktopOptions options)
+    public static PlatformBinding Missing { get; } = new(false, "");
+}
+
+internal static class SetupConfiguration
+{
+    public static void CreateDefault(DesktopOptions options)
+    {
+        string path = options.EffectiveConfigPath;
+        if (File.Exists(path))
+            return;
+
+        var config = new JsonObject
+        {
+            ["local_digest"] = new JsonObject
+            {
+                ["enabled"] = options.HasBundledModel,
+                ["server_file"] = options.HasBundledModel ? options.BundledServerPath : "",
+                ["model_file"] = options.HasBundledModel ? options.BundledModelPath : "",
+            },
+            ["qq_database"] = new JsonObject { ["enabled"] = false },
+            ["qq_background"] = new JsonObject { ["enabled"] = false },
+            ["wechat_database"] = new JsonObject { ["enabled"] = false },
+        };
+        WriteObject(path, config, overwrite: false);
+    }
+
+    public static void EnsureUiState(DesktopOptions options, bool firstRun)
+    {
+        string path = Path.Combine(options.DataDirectory, "ui-state.json");
+        if (File.Exists(path))
+            return;
+
+        // The mark is written before the backend starts so an automatically
+        // created history database or default config cannot mask a fresh install.
+        var state = firstRun
+            ? new JsonObject
+            {
+                ["version"] = 1,
+                ["sources_intro_shown"] = false,
+                ["onboarding"] = new JsonObject { ["status"] = "pending", ["step"] = 1 },
+            }
+            : new JsonObject
+            {
+                ["version"] = 1,
+                ["sources_intro_shown"] = true,
+                ["onboarding"] = new JsonObject { ["status"] = "done", ["step"] = 0 },
+            };
+        WriteObject(path, state, overwrite: false);
+    }
+
+    public static IReadOnlyDictionary<string, PlatformBinding> LoadState(DesktopOptions options)
     {
         string path = options.EffectiveConfigPath;
         JsonObject config = ReadObject(path);
         JsonNode? qq = config["qq_database"];
         JsonNode? wechat = config["wechat_database"];
-        JsonNode? digest = config["local_digest"];
-        string server = Resolve(ReadText(digest, "server_file"), path);
-        string model = Resolve(ReadText(digest, "model_file"), path);
-        if (SamePath(server, options.BundledServerPath) && SamePath(model, options.BundledModelPath))
-            (server, model) = ("", "");
-
-        return new SetupConfiguration(
-            IsEnabled(qq) ? Resolve(ReadText(qq, "account_dir"), path) : "",
-            IsEnabled(wechat) ? ReadBindingDirectory(Resolve(ReadText(wechat, "binding_file"), path)) : "",
-            IsEnabled(digest) || (!File.Exists(path) && options.HasBundledModel),
-            server,
-            model);
+        string qqDirectory = IsEnabled(qq) ? Resolve(ReadText(qq, "account_dir"), path) : "";
+        string wechatDirectory = IsEnabled(wechat)
+            ? ReadBindingDirectory(Resolve(ReadText(wechat, "binding_file"), path))
+            : "";
+        return new Dictionary<string, PlatformBinding>
+        {
+            ["qq"] = Binding(qqDirectory),
+            ["wechat"] = Binding(wechatDirectory),
+        };
     }
 
-    public void Save(DesktopOptions options)
+    public static PlatformBinding SavePlatform(DesktopOptions options, string platform, string directory)
+    {
+        string path = options.EffectiveConfigPath;
+        string selected = ValidateDirectory(directory, platform == "qq" ? "QQ" : "微信");
+        if (selected.Length == 0)
+            throw new InvalidDataException("请选择账号文件夹。");
+        if (IsWithin(options.DataDirectory, selected) || IsWithin(Path.GetDirectoryName(path)!, selected))
+            throw new InvalidDataException("XunHub 的数据和配置目录必须与客户端账号文件夹分开。");
+
+        JsonObject config = ReadObject(path);
+        if (platform == "qq")
+        {
+            string account = Path.GetFileName(selected);
+            if (account.Length == 0 || !account.All(char.IsAsciiDigit))
+                throw new InvalidDataException("请选择 QQ 的数字账号文件夹。");
+            SwitchQqGroupPresets(config, account);
+            config["qq_account_id"] = account;
+            JsonObject qq = Section(config, "qq_database");
+            qq["enabled"] = true;
+            qq["account_dir"] = selected;
+            Section(config, "qq_background")["enabled"] = false;
+        }
+        else if (platform == "wechat")
+        {
+            JsonObject wechat = Section(config, "wechat_database");
+            string bindingPath = Resolve(ReadText(wechat, "binding_file"), path);
+            if (!SamePath(ReadBindingDirectory(bindingPath), selected))
+                wechat["binding_file"] = CreateOrReuseBinding(path, selected);
+            wechat["enabled"] = true;
+        }
+        else
+        {
+            throw new InvalidDataException("不支持的消息平台。");
+        }
+
+        WriteObject(path, config, overwrite: true);
+        return Binding(selected);
+    }
+
+    public static void DisablePlatform(DesktopOptions options, string platform)
     {
         string path = options.EffectiveConfigPath;
         JsonObject config = ReadObject(path);
-        string qqDirectory = ValidateDirectory(QqDirectory, "QQ");
-        string wechatDirectory = ValidateDirectory(WechatDirectory, "微信");
-        string qqAccount = Path.GetFileName(qqDirectory);
-        if (qqDirectory.Length > 0 && (qqAccount.Length == 0 || !qqAccount.All(char.IsAsciiDigit)))
-            throw new InvalidDataException("请选择 QQ 的数字账号文件夹。");
-        foreach (string source in new[] { qqDirectory, wechatDirectory })
+        if (platform == "qq")
         {
-            if (source.Length > 0 && (IsWithin(source, options.DataDirectory) || IsWithin(source, path)))
-                throw new InvalidDataException("XunHub 的数据和配置目录必须与客户端账号文件夹分开。");
-        }
-
-        JsonObject digest = Section(config, "local_digest");
-        ConfigureDigest(digest, options);
-
-        JsonObject qq = Section(config, "qq_database");
-        qq["enabled"] = qqDirectory.Length > 0;
-        if (qqDirectory.Length > 0)
-        {
-            SwitchQqGroupPresets(config, qqAccount);
-            config["qq_account_id"] = qqAccount;
-            qq["account_dir"] = qqDirectory;
+            // Keep qq_account_id and the per-account group presets so the same
+            // account can be reconnected without losing its followed chats.
+            Section(config, "qq_database")["enabled"] = false;
             Section(config, "qq_background")["enabled"] = false;
         }
-
-        JsonObject wechat = Section(config, "wechat_database");
-        wechat["enabled"] = wechatDirectory.Length > 0;
-        if (wechatDirectory.Length > 0)
+        else if (platform == "wechat")
         {
-            string bindingPath = Resolve(ReadText(wechat, "binding_file"), path);
-            if (!SamePath(ReadBindingDirectory(bindingPath), wechatDirectory))
-                wechat["binding_file"] = CreateOrReuseBinding(path, wechatDirectory);
+            // The binding file stays in place; reconnecting the same account
+            // reuses its local session records.
+            Section(config, "wechat_database")["enabled"] = false;
+        }
+        else
+        {
+            throw new InvalidDataException("不支持的消息平台。");
         }
 
         WriteObject(path, config, overwrite: true);
     }
 
-    private void ConfigureDigest(JsonObject digest, DesktopOptions options)
-    {
-        bool hasPaths = ReadText(digest, "server_file").Length > 0 || ReadText(digest, "model_file").Length > 0;
-        bool existingExternal = !hasPaths && IsEnabled(digest);
-        digest["enabled"] = LocalDigestEnabled;
-        if (!LocalDigestEnabled)
-        {
-            if (!hasPaths && options.HasBundledModel)
-            {
-                digest["server_file"] = options.BundledServerPath;
-                digest["model_file"] = options.BundledModelPath;
-            }
-            return;
-        }
-
-        string server = ServerFile;
-        string model = ModelFile;
-        if (server.Length == 0 && model.Length == 0)
-        {
-            if (options.HasBundledModel)
-                (server, model) = (options.BundledServerPath, options.BundledModelPath);
-            else if (existingExternal)
-                return;
-        }
-
-        digest["server_file"] = ValidateFile(server, ".exe", "请选择有效的 llama-server.exe 文件。");
-        digest["model_file"] = ValidateFile(model, ".gguf", "请选择有效的 GGUF 模型文件。");
-    }
+    private static PlatformBinding Binding(string directory) =>
+        directory.Length == 0 ? PlatformBinding.Missing : new PlatformBinding(true, Path.GetFileName(directory));
 
     private static void SwitchQqGroupPresets(JsonObject config, string selected)
     {
@@ -219,15 +263,7 @@ internal sealed record SetupConfiguration(
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
     }
 
-    private static string ValidateFile(string path, string extension, string message)
-    {
-        if (!Path.IsPathFullyQualified(path) || !File.Exists(path)
-            || !string.Equals(Path.GetExtension(path), extension, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(message);
-        return Path.GetFullPath(path);
-    }
-
-    private static void WriteObject(string path, JsonObject value, bool overwrite)
+    public static void WriteObject(string path, JsonObject value, bool overwrite)
     {
         string directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);

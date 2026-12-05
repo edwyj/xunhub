@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from xunhub.account_discovery import discover
+from xunhub.account_discovery import discover, validate
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -100,6 +100,34 @@ class AccountDiscoveryTests(unittest.TestCase):
         root = self.root / 'qq'
         self.qq_account(root)
         self.assertEqual(len(discover('qq', roots=[root, root])), 1)
+
+    def test_validate_accepts_one_selected_account(self):
+        account = self.qq_account(self.root / 'qq')
+        self.assertEqual(validate('qq', str(account)), '123456')
+        wechat = self.wechat_account(self.root / 'wechat', 'wxid_example')
+        self.assertEqual(validate('wechat', str(wechat)), 'wxid_example')
+
+    def test_validate_rejects_invalid_selection(self):
+        empty = self.root / 'empty'
+        empty.mkdir()
+        with self.assertRaises(ValueError):
+            validate('qq', str(empty))
+        with self.assertRaises(ValueError):
+            validate('qq', str(self.root / 'missing'))
+        wechat = self.wechat_account(self.root / 'wechat', 'wxid_example')
+        with self.assertRaises(ValueError):
+            validate('qq', str(wechat))
+        with self.assertRaises(ValueError):
+            validate('unknown', str(wechat))
+
+    def test_cli_validates_one_path(self):
+        account = self.qq_account(self.root / 'qq')
+        result = subprocess.run(
+            [sys.executable, '-B', '-m', 'xunhub.account_discovery', 'qq', '--json', '--path', str(account)],
+            cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            'client': 'qq', 'path': str(account), 'account': '123456'})
 
     def test_cli_emits_json_for_temporary_home(self):
         documents = self.root / 'Documents'

@@ -62,6 +62,24 @@ def _client_predicate(client):
     raise ValueError('unknown client')
 
 
+def validate(client, path):
+    """Return the account name for one explicitly selected account folder.
+
+    Raises ``ValueError`` for a path that is not a real account directory. The
+    caller is responsible for keeping the path out of logs and error messages.
+    """
+    predicate = _client_predicate(client)
+    account_dir = Path(path)
+    if _is_reparse(account_dir) or not account_dir.is_dir():
+        raise ValueError('account_discovery_invalid_path')
+    try:
+        if not predicate(account_dir):
+            raise ValueError('account_discovery_invalid_path')
+    except (OSError, ValueError) as error:
+        raise ValueError('account_discovery_invalid_path') from error
+    return account_dir.name
+
+
 def discover(client, roots=None):
     """Return ``{'path': str, 'account': str}`` candidates in stable order.
 
@@ -104,9 +122,14 @@ def main(argv=None):
         description='Discover local QQ or WeChat account folders without reading files.')
     parser.add_argument('client', choices=_CLIENTS)
     parser.add_argument('--json', action='store_true', help='emit JSON on stdout')
+    parser.add_argument('--path', default=None, help='validate one account folder instead of scanning')
     args = parser.parse_args(argv)
     try:
-        payload = {'client': args.client, 'candidates': discover(args.client)}
+        if args.path is not None:
+            account = validate(args.client, args.path)
+            payload = {'client': args.client, 'path': args.path, 'account': account}
+        else:
+            payload = {'client': args.client, 'candidates': discover(args.client)}
         sys.stdout.write(json.dumps(payload) + '\n')
     except Exception:
         # Stable code only; never include a path, account name or exception text.

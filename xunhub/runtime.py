@@ -434,6 +434,7 @@ def main(argv=None):
     done = threading.Event()
     resources = ExitStack()
     desktop_started = False
+    reload_requested = False
     try:
         desktop_data_dir = Path(args.data_dir).absolute()
         data_dir = desktop_data_dir.resolve()
@@ -450,6 +451,7 @@ def main(argv=None):
                 settings_store.reset(['model_enabled'])
             return 0
         stop_file = Path(args.stop_file).resolve() if args.stop_file else data_dir / 'runtime.stop'
+        reload_file = data_dir / 'runtime.reload'
         if args.stop:
             # A stop request opens no client, database, instance lock or port.
             stop_file.parent.mkdir(parents=True, exist_ok=True)
@@ -463,6 +465,7 @@ def main(argv=None):
         # Only a new owner may discard a previous run's request. A second
         # launcher must never clear a request while the first is stopping.
         stop_file.unlink(missing_ok=True)
+        reload_file.unlink(missing_ok=True)
         if args.desktop_log is not None:
             log = resources.enter_context(args.desktop_log.open('w', encoding='utf-8', buffering=1))
             resources.enter_context(redirect_stdout(log))
@@ -513,7 +516,6 @@ def main(argv=None):
         def desktop_tray_actions():
             if os.name == 'nt' and desktop_window is not None:
                 yield startup_action(desktop_window, ROOT, desktop_data_dir, args.port, args.config)
-                yield TrayAction('设置接入与模型', lambda: open_desktop('--setup'))
             yield from app.state.desktop_digest_actions()
 
         notifier = DesktopNotifier(args.data_dir, on_activate=open_interface,
@@ -522,12 +524,25 @@ def main(argv=None):
         resources.callback(notifier.stop)
 
         def stop_when_requested():
+            nonlocal reload_requested
             while not done.wait(0.1):
                 try:
+                    reloading = reload_file.exists()
                     requested = stop_file.exists()
                 except OSError:
                     print('无法核对停止请求，正在结束统一运行器。', file=sys.stderr)
+                    reloading = False
                     requested = True
+                if reloading:
+                    # A desktop-initiated reload restarts the backend while the
+                    # existing WebView window stays open.
+                    reload_requested = True
+                    try:
+                        reload_file.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                    exit_runtime()
+                    return
                 if requested:
                     exit_runtime()
                     return
@@ -571,7 +586,7 @@ def main(argv=None):
     finally:
         with resources:
             done.set()
-            if desktop_started and server.started:
+            if desktop_started and server.started and not reload_requested:
                 signal_desktop_window_stop(desktop_data_dir)
 
 

@@ -32,38 +32,31 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
         string instance = options.InstanceKey;
-        bool firstLaunch = options.IsPackaged && !options.WindowOnly && !File.Exists(options.EffectiveConfigPath);
-        if (options.Setup || firstLaunch)
-        {
-            using var singleSetup = new Mutex(false, $@"Local\XunHub.Setup.{instance}");
-            if (!TryOwnWindow(singleSetup))
-                return 0;
-            try
-            {
-                if (!RunSetup(options, firstLaunch))
-                    return 0;
-            }
-            finally
-            {
-                singleSetup.ReleaseMutex();
-            }
-        }
 
         using var activation = new EventWaitHandle(false, EventResetMode.AutoReset,
             $@"Local\XunHub.Window.Activate.{instance}");
+        using var sourcesRequested = new EventWaitHandle(false, EventResetMode.AutoReset,
+            $@"Local\XunHub.Window.Sources.{instance}");
         using var shutdown = new EventWaitHandle(false, EventResetMode.AutoReset,
             $@"Local\XunHub.Window.Stop.{instance}");
         using var singleWindow = new Mutex(false, $@"Local\XunHub.Window.{instance}");
         if (!TryOwnWindow(singleWindow, options.Setup ? 3000 : 0))
         {
             activation.Set();
+            if (options.Setup)
+                sourcesRequested.Set();
             return 0;
         }
 
         try
         {
+            // Only the instance that owns the window may create a profile, so
+            // two entries started together cannot race the first-run files.
+            if (!options.WindowOnly)
+                PrepareProfile(options);
+
             using var backend = new BackendConnection(options);
-            using var window = new MainWindow(backend.ConnectAsync);
+            using var window = new MainWindow(options, backend, openSourcesOnStart: options.Setup);
             // Create the handle on this thread before registering wait callbacks.
             _ = window.Handle;
             var openWait = Listen(activation, window, () =>
@@ -72,6 +65,7 @@ internal static class Program
                     window.WindowState = FormWindowState.Normal;
                 window.Activate();
             });
+            var sourcesWait = Listen(sourcesRequested, window, window.ShowSources);
             var stopWait = Listen(shutdown, window, window.Close);
             try
             {
@@ -80,6 +74,7 @@ internal static class Program
             finally
             {
                 openWait.Unregister(null);
+                sourcesWait.Unregister(null);
                 stopWait.Unregister(null);
             }
         }
@@ -88,6 +83,20 @@ internal static class Program
             singleWindow.ReleaseMutex();
         }
         return 0;
+    }
+
+    private static void PrepareProfile(DesktopOptions options)
+    {
+        if (!options.IsPackaged)
+            return;
+
+        // Decide from the profile as it was found, before any default config
+        // or history database is written below. A profile that already holds a
+        // history database is an existing user even if its config is missing.
+        bool firstRun = !File.Exists(options.EffectiveConfigPath) &&
+                        !File.Exists(Path.Combine(options.DataDirectory, "xunhub.sqlite3"));
+        SetupConfiguration.CreateDefault(options);
+        SetupConfiguration.EnsureUiState(options, firstRun);
     }
 
     private static int StartInBackground(DesktopOptions options)
@@ -113,46 +122,6 @@ internal static class Program
             }
             return 1;
         }
-    }
-
-    private static bool RunSetup(DesktopOptions options, bool firstLaunch)
-    {
-        try
-        {
-            using var backend = new BackendConnection(options);
-            var settings = SetupConfiguration.Load(options);
-            if (backend.ReadModelEnabledOverride() is bool modelEnabled)
-                settings = settings with { LocalDigestEnabled = modelEnabled };
-            using var setup = new SetupWindow(settings, options.HasBundledModel, options);
-            if (setup.ShowDialog() != DialogResult.OK)
-            {
-                if (!firstLaunch)
-                    return false;
-                new SetupConfiguration("", "", false, "", "").Save(options);
-                return true;
-            }
-
-            setup.Settings.Save(options);
-            Task.Run(backend.StopConfiguredInstanceAsync).GetAwaiter().GetResult();
-            backend.ResetModelEnabledOverride();
-            return true;
-        }
-        catch (BackendConnectionException error)
-        {
-            MessageBox.Show(error.Message, "XunHub", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-        catch (InvalidDataException error)
-        {
-            MessageBox.Show(error.Message, "XunHub", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException
-                                     or System.Text.Json.JsonException or InvalidOperationException
-                                     or System.ComponentModel.Win32Exception)
-        {
-            MessageBox.Show("无法保存设置。请确认选择的目录和文件仍可访问，再打开设置向导。", "XunHub",
-                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-        return false;
     }
 
     private static bool TryOwnWindow(Mutex mutex, int timeout = 0)

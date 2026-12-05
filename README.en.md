@@ -48,19 +48,25 @@ The overview groups digest entries into changes and to-dos, and items worth noti
 
 ## Install on Windows
 
-Download `XunHub-Setup-win-x64.exe` from [Releases](../../releases). Each release also provides a `.sha256` checksum file with the same name. On x64 Windows 10 or 11, double-click the installer. It bundles the desktop app, its Python environment, a CPU inference runtime, and the Qwen3.5-2B model. If the WebView2 Runtime is missing, the installer prompts you and downloads it online. A setup wizard opens on first launch. To try the inbox first, skip setup and select **Import message (导入消息)**.
+Download `XunHub-Setup-win-x64.exe` from [Releases](../../releases) and run it on x64 Windows 10 or 11. The release includes a matching `.sha256` checksum file. The installer bundles the runtime and Qwen3.5-2B model. If WebView2 Runtime is missing, the installer guides you through downloading it. You can choose whether to add desktop and Start menu shortcuts.
+
+On first launch, XunHub opens **Overview (概览)** and shows **Message Sources (消息来源)**. Connect WeChat or QQ, or choose **Set up later (稍后接入)** to explore the app first. The **User Guide (使用指引)** in the top-right corner walks you through following conversations, reading the inbox, and using the digest and settings. You can skip it and come back any time.
+
+When you uninstall from Windows **Settings → Apps**, you can choose whether to remove your local data and configuration as well. By default, `%LOCALAPPDATA%\XunHub` is kept so a later reinstall can continue using it. Silent uninstalls keep the data unless `/DELETEUSERDATA` is passed.
 
 ### Connect QQ and WeChat
 
-1. Sign in to the official QQ or WeChat client on Windows and keep it synced.
-2. Choose the account folder in the XunHub setup wizard. XunHub saves the configuration for you. With your consent, the wizard can also locate QQ or WeChat account folders automatically: it only inspects folder names and file structure, and never opens or reads chat content. If it finds more than one account, you choose the right one. If no account is found or you decline, you can still select a folder manually. If you use a custom location, open the data folder from the official client's file or storage settings.
-3. Open **Message Sources (消息来源)** in XunHub, select the conversations you want to follow, and check their collection status.
+1. Sign in to the official WeChat or QQ client on Windows and keep it synced.
+2. In the XunHub desktop app, open **Message Sources (消息来源)**, select the platform, and choose **Find accounts (自动查找账号)**. With your consent, XunHub checks local folder names and file structure. Select your account and choose **Connect selected account (接入所选账号)**. If you keep your account folder in a custom location, choose **Select manually (手动选择)**.
+3. In the same window, follow the conversations you want and check their collection status. You can change or disconnect the account here later and keep the notices already collected. Coverage depends on what the official client has synced and which client version you use.
 
-Reopen the wizard from **XunHub Settings (XunHub 设置)** in the Start menu or **Source and model setup (设置接入与模型)** in the system tray. Collection coverage depends on which records the official client synced and whether its version is compatible.
+You can also start with a single notice by selecting **Import message (导入消息)** in the inbox.
 
-### Enable the local digest
+### Use the local digest
 
-Choose the bundled model in the setup wizard to enable local digests. You can adjust the toggle, CPU thread count, and refresh interval under **Digest and Model (整理与模型)**. Select **Generate digest (整理摘要)** on the overview page to process today's messages manually.
+A fresh install enables the bundled Qwen3.5-2B model. After messages arrive from conversations you follow, select **Generate digest (整理摘要)** on the overview page. Open a digest item to read its original messages or see what changed. The digest switch, CPU thread count, and refresh interval are under **Digest and Model (整理与模型)**.
+
+Manually imported notices appear in the inbox. To add a notice to the digest, select **Add a missed notice (补记遗漏)** on the overview page, then choose **Include in digest (进摘要)**.
 
 ## Try it with a sample message
 
@@ -97,7 +103,7 @@ dotnet publish desktop/XunHub.Desktop -c Release
 
 The desktop app uses `127.0.0.1:18767` by default. Alternatively, run `start-web.cmd` to open the same local data in a browser. Start one entry point at a time. Closing the desktop window leaves XunHub running in the system tray. To stop it, exit from the tray or run `stop.cmd`.
 
-When running from source, use `start.cmd --setup` to open the same setup wizard. To enable digests in this environment, select your own `llama-server.exe` and GGUF model file in the wizard. [llama.cpp b12651](https://github.com/ggml-org/llama.cpp/releases/tag/b12651) · [Example Q4_K_M GGUF weights](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/main/Qwen3.5-2B-Q4_K_M.gguf)
+When running from source, `start.cmd --setup` points directly to **Message Sources** in the main window. To enable digests in this environment, set your own `llama-server.exe` and GGUF model paths in `config/local.json`. [llama.cpp b12651](https://github.com/ggml-org/llama.cpp/releases/tag/b12651) · [Example Q4_K_M GGUF weights](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/main/Qwen3.5-2B-Q4_K_M.gguf)
 
 ## Data and collection coverage
 
