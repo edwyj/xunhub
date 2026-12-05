@@ -6,71 +6,77 @@
   <strong><em>XunHub</em></strong>
 </h1>
 
-**A local inbox and daily digest for Windows**
+**A local message inbox and daily digest for Windows**
 
-Assignments arrive in class chats, sign-up links land in club groups, and a new deadline can send you back to yesterday's messages. XunHub gives you one place to find what needs attention, verify the latest instructions, and follow up before deadlines.
+Assignments drop in class groups, sign-up links scatter across club chats, a 16:00 deadline shifts to 21:00 the next morning, and "PDF only" sits in a separate follow-up. XunHub brings these scattered notices into one place so you can spot what actually needs action, verify the latest instructions, and stay ahead of every deadline.
 
-**[Install on Windows](#install-on-windows)** · [Try a sample](#try-it-with-a-sample-message) · [Build from source](#build-and-run-the-desktop-app) · [Development notes](docs/DEVELOPMENT.md) · [简体中文](README.md)
+**[Install on Windows](#install-on-windows)** · [Demo video](#demo-video) · [Try a sample](#try-it-with-a-sample-message) · [Build from source](#build-and-run-the-desktop-app) · [Development notes](docs/DEVELOPMENT.md) · [简体中文](README.md)
 
-- **Receive notices automatically** from the QQ and WeChat chats you follow. You can also import notices from channels such as DingTalk into the same inbox.
-- **Review to-dos and changes separately from items worth noting.** When XunHub matches a correction to the original notice, you can check the updated deadline and mark the task done.
-- **Keep messages and inference on your PC.** Rules filter messages in the background. Qwen3.5-2B runs on the CPU when a digest is needed and frees its memory when idle.
+- **One inbox across channels:** Automatically collect notices from the **QQ and WeChat** conversations you follow, and manually import messages from channels such as DingTalk into the same inbox.
+- **Cross-day updates with original evidence:** Actionable changes and to-dos stay cleanly separated from optional notices. When a reschedule or addendum matches an earlier notice, XunHub surfaces the latest deadline, links every original message in a side drawer, and tracks completion independently under **Upcoming deadlines (近期未截止)**.
+- **100% local, light in the background:** Rules handle filtering and basic alerts with zero model overhead. When a digest is needed, the bundled **Qwen3.5-2B** model runs on demand on your CPU and exits when idle to free memory—nothing ever leaves your PC.
 
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/digest-demo-dark.png">
     <img src="docs/images/digest-demo-light.png" width="680" alt="XunHub daily digest with schedule changes and upcoming tasks on the left and the original and revised notices on the right.">
   </picture>
-  <p><em>Fictional example. The deadline moves from 16:00 to 21:00, with the original and revised notices alongside.</em> <a href="docs/images/digest-demo-dark.png">Dark image</a> · <a href="docs/images/digest-demo-light.png">Light image</a></p>
+  <p><em>Fictional example: the deadline moves from 16:00 to 21:00 with an added format requirement, while the right drawer preserves the full evidence timeline.</em> <a href="docs/images/digest-demo-dark.png">Dark image</a> · <a href="docs/images/digest-demo-light.png">Light image</a></p>
 </div>
+
+## Demo video
+
+https://github.com/user-attachments/assets/baa267ab-9277-4d92-98b0-d98ee0174136
+
+> Full 4m32s recording of the native Windows desktop app (Chinese voiceover & subtitles), walking through live CPU-based daily digest generation, cross-day reschedule evidence tracing, task completion tracking, missed-notice entry & local preferences, unified multi-channel inbox, native account onboarding & interactive walkthrough, model scheduling, and real-time dark/light theme switching.
 
 ## How XunHub works
 
-### One inbox, entirely local
+### Multi-channel, completely local
 
-Receive messages automatically from the QQ and WeChat conversations you follow. You can also import notices manually from other channels such as DingTalk. Search, manage read status, and look up the original text and reminder history in one inbox. Check each conversation's collection status under **Message Sources (消息来源)**. Messages and digests stay on your device. XunHub requires no cloud account or API key. [See the inbox](docs/images/inbox-demo.png)
+Followed QQ and WeChat conversations flow into one unified inbox, alongside manually imported notices from channels like DingTalk. Search across sources, manage read/unread states, inspect original text and rule-extracted deadline anchors, and monitor per-conversation collection status under **Message Sources (消息来源)**. Messages, digests, and preferences stay strictly on your machine—no cloud account or API key required. [See the inbox](docs/images/inbox-demo.png)
 
-### Lightweight background processing
+### Cross-day tracking with traceable evidence
 
-Rules handle routine filtering, deadline detection, and basic reminders, even with the model turned off. For digests, XunHub processes small batches grouped by conversation and time window. It reuses results when the input is unchanged, which reduces repeated inference.
+The daily overview groups entries into **Changes & To-dos (变动与待办)** and **Worth noting (可留意)** while filtering out group chatter. When a course chat extends a deadline or adds requirements the next day and XunHub can link it to the original notice, the briefing leads with the latest effective requirement. Click any entry to verify the full timeline (**Original → Change → Addendum**) in the right drawer, then check off completed tasks under **Upcoming deadlines (近期未截止)** independently of read status.
 
-### A 2B model with CPU-only inference
+### Rule-first, lightweight background
 
-We use and test Qwen3.5-2B with `Q4_K_M` 4-bit GGUF weights, running on the local CPU through llama.cpp. A typical Windows laptop or desktop with enough available memory can run it without a dedicated GPU. Digest speed depends on the CPU and how many messages need processing. [Qwen3.5-2B model card](https://huggingface.co/Qwen/Qwen3.5-2B) · [llama.cpp](https://github.com/ggml-org/llama.cpp)
+Routine filtering, deadline extraction, and basic desktop alerts run on local rules and keep working even if the model is turned off. For digests, XunHub groups work into small per-conversation time windows and reuses saved summaries whenever the input hasn't changed, avoiding redundant inference.
 
-### On-demand model scheduling
+### A 2B model running purely on CPU
 
-Run a digest on a schedule or start one manually. With model-assisted urgent checks enabled, items with approaching deadlines take priority between batches. When both queues have work, the scheduler runs at most two urgent checks before returning to a digest batch.
+Daily use and verification run **Qwen3.5-2B** (`Q4_K_M` 4-bit GGUF) on the local CPU via **llama.cpp**. Any ordinary Windows laptop or desktop with enough available RAM can run it without a dedicated GPU; digest speed depends on your CPU and message volume. [Qwen3.5-2B model card](https://huggingface.co/Qwen/Qwen3.5-2B) · [llama.cpp](https://github.com/ggml-org/llama.cpp)
 
-XunHub starts the model at a lower process priority and defers startup when available memory is low. Consecutive jobs share the model process, which shuts down when idle to free memory. You can adjust the thread count and idle timeout.
+### On-demand scheduling, idle memory release
 
-The overview groups digest entries into changes and to-dos, and items worth noting. If a course chat posts a lab report extension the next day and XunHub can match it to the original notice, the overview shows the new deadline. Open both messages to check the change, then mark the task complete under **Upcoming deadlines (近期未截止)**.
+Digests run on a schedule or on manual click. With model-assisted urgent checks enabled, approaching deadlines take priority between digest batches (running at most two urgent checks in a row before advancing the next digest batch). The inference child starts on demand at lower process priority, defers startup when free memory is tight, shares one process across back-to-back tasks, and shuts down once idle to release RAM. Thread presets, idle timeout, refresh interval, and battery policy are all configurable in the UI.
 
 ## Install on Windows
 
-Download `XunHub-Setup-win-x64.exe` from [Releases](../../releases) and run it on x64 Windows 10 or 11. The release includes a matching `.sha256` checksum file. The installer bundles the runtime and Qwen3.5-2B model. If WebView2 Runtime is missing, the installer guides you through downloading it. You can choose whether to add desktop and Start menu shortcuts.
+Download `XunHub-Setup-win-x64.exe` (and its matching `.sha256` checksum) from [Releases](../../releases) and double-click to install on 64-bit Windows 10 or 11. The installer bundles the embedded Python runtime, desktop runtime, CPU llama.cpp, and Qwen3.5-2B model out of the box. If WebView2 Runtime is missing, the installer guides you through installing it, and you can optionally create desktop and Start menu shortcuts.
 
-On first launch, XunHub opens **Overview (概览)** and shows **Message Sources (消息来源)**. Connect WeChat or QQ, or choose **Set up later (稍后接入)** to explore the app first. The **User Guide (使用指引)** in the top-right corner walks you through following conversations, reading the inbox, and using the digest and settings. You can skip it and come back any time.
+On first launch, XunHub opens **Overview (概览)** and presents **Message Sources (消息来源)**. Connect WeChat or QQ right away, or choose **Set up later (稍后接入)** to explore first. The **User Guide (使用指引)** in the top-right corner walks through following chats, using the inbox, running digests, and tuning settings with real UI controls—skippable and replayable anytime.
 
-When you uninstall from Windows **Settings → Apps**, you can choose whether to remove your local data and configuration as well. By default, `%LOCALAPPDATA%\XunHub` is kept so a later reinstall can continue using it. Silent uninstalls keep the data unless `/DELETEUSERDATA` is passed.
+When uninstalling from Windows **Settings → Apps**, you can choose whether to delete your local data and config; by default `%LOCALAPPDATA%\XunHub` is preserved so reinstalling picks up where you left off. Silent uninstalls also keep data unless `/DELETEUSERDATA` is passed.
 
 ### Connect QQ and WeChat
 
-1. Sign in to the official WeChat or QQ client on Windows and keep it synced.
-2. In the XunHub desktop app, open **Message Sources (消息来源)**, select the platform, and choose **Find accounts (自动查找账号)**. With your consent, XunHub checks local folder names and file structure. Select your account and choose **Connect selected account (接入所选账号)**. If you keep your account folder in a custom location, choose **Select manually (手动选择)**.
-3. In the same window, follow the conversations you want and check their collection status. You can change or disconnect the account here later and keep the notices already collected. Coverage depends on what the official client has synced and which client version you use.
+1. Sign in to the official WeChat or QQ client on Windows and keep local sync active.
+2. Open **Message Sources (消息来源)** in the XunHub desktop app, switch to the platform tab, and click **Find accounts (自动查找账号)**. After explicit consent, XunHub inspects local folder names and structure only—nothing is uploaded. Pick your account and click **Connect selected account (接入所选账号)** (or use **Select manually (手动选择)** for custom locations).
+3. Follow the conversations you want and view live collection status in the same dialog. You can switch or disconnect accounts later while keeping collected history. Coverage depends on what the official client has synced locally and version compatibility.
 
-You can also start with a single notice by selecting **Import message (导入消息)** in the inbox.
+No account handy yet? Open **Inbox (收件箱)** and click **Import message (导入消息)** to try the workflow with a single notice.
 
 ### Use the local digest
 
-A fresh install enables the bundled Qwen3.5-2B model. After messages arrive from conversations you follow, select **Generate digest (整理摘要)** on the overview page. Open a digest item to read its original messages or see what changed. The digest switch, CPU thread count, and refresh interval are under **Digest and Model (整理与模型)**.
+Fresh installs enable the bundled Qwen3.5-2B model by default. Once messages arrive from followed chats, click **Generate digest (整理摘要)** on the overview page and select any entry to inspect original messages and change timelines. The model toggle, CPU thread presets, idle timeout, battery policy, and refresh interval live under **Digest and Model (整理与模型)**.
 
-Manually imported notices appear in the inbox. To add a notice to the digest, select **Add a missed notice (补记遗漏)** on the overview page, then choose **Include in digest (进摘要)**.
+Manually imported notices go to the inbox for reading and rule parsing. To add a missed or external-channel notice directly into today's briefing, click **Add a missed notice (补记遗漏)** on the overview page and choose **Include in digest (进摘要)**.
 
 ## Try it with a sample message
 
-To try the source version, install Python 3.11 or newer and run these commands in PowerShell from the repository root.
+To test from source without signing in to QQ/WeChat or loading a model, install Python 3.11+ and run the following in PowerShell from the repository root:
 
 ```powershell
 python -m venv .venv
@@ -78,20 +84,20 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m xunhub --config config/example.json --data-dir data/demo --port 18768
 ```
 
-In a separate PowerShell window, generate a sample notice. The demo uses Chinese text to exercise the message rules.
+In a second PowerShell window, generate a fictional notice due in 45 minutes (Chinese text exercises the built-in deadline rules):
 
 ```powershell
 $deadline = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).AddMinutes(45)
 "通知：请同学们$($deadline.ToString('yyyy年MM月dd日 HH:mm'))前完成班级签到。"
 ```
 
-Open `http://127.0.0.1:18768/inbox` in your browser and select **Import message (导入消息)**. Choose **Other (其他)** as the platform, enter `虚构班群` as the source, and paste the notice. Leave the original message time blank and select **Save and process (保存并整理)**. The notice appears under **Unread (未读)**. Select it to see the original text and source.
+Open `http://127.0.0.1:18768/inbox`, click **Import message (导入消息)**, choose **Other (其他)**, enter `虚构班群` as the source, paste the notice, leave original time blank, and click **Save and process (保存并整理)**. It appears immediately under **Unread (未读)** with its original text, source, and parsed deadline.
 
-The demo uses a separate `data/demo/` directory. The example configuration leaves automatic collection and the model disabled. Press `Ctrl+C` in the terminal running the service when you finish.
+This trial is isolated in `data/demo/` with automatic collection and the model disabled. Press `Ctrl+C` in the server terminal when finished.
 
 ## Build and run the desktop app
 
-Install 64-bit Python 3.11 or newer, the .NET 10 SDK, and the Microsoft Edge WebView2 Runtime on Windows. Run these commands from the repository root. Skip the first command if you already created `.venv`.
+Requires Windows, 64-bit Python 3.11+, the .NET 10 SDK, and Microsoft Edge WebView2 Runtime. Run from the repository root (skip line 1 if `.venv` already exists):
 
 ```powershell
 python -m venv .venv
@@ -101,30 +107,30 @@ dotnet publish desktop/XunHub.Desktop -c Release
 .\start.cmd
 ```
 
-The desktop app uses `127.0.0.1:18767` by default. Alternatively, run `start-web.cmd` to open the same local data in a browser. Start one entry point at a time. Closing the desktop window leaves XunHub running in the system tray. To stop it, exit from the tray or run `stop.cmd`.
+The desktop app listens on `127.0.0.1:18767` by default; `start-web.cmd` opens the same local profile in a browser (run one entry point at a time). Closing the window keeps XunHub running in the system tray—exit from the tray or run `stop.cmd` to stop the background service.
 
-When running from source, `start.cmd --setup` points directly to **Message Sources** in the main window. To enable digests in this environment, set your own `llama-server.exe` and GGUF model paths in `config/local.json`. [llama.cpp b12651](https://github.com/ggml-org/llama.cpp/releases/tag/b12651) · [Example Q4_K_M GGUF weights](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/main/Qwen3.5-2B-Q4_K_M.gguf)
+Use `start.cmd --setup` to launch straight into **Message Sources**. To enable digests when running from source, configure your own `llama-server.exe` and GGUF model paths in `config/local.json`. [llama.cpp b12651](https://github.com/ggml-org/llama.cpp/releases/tag/b12651) · [Example Q4_K_M GGUF weights](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/main/Qwen3.5-2B-Q4_K_M.gguf)
 
 ## Data and collection coverage
 
-- **How much history can XunHub collect?** Automatic collection depends on which records the official clients synced to the device and which client versions are compatible. Some history may be missing, and images, cards, or attachments may show only partial content. Refer to the original conversation for important details.
-- **Where is my data stored?** The installed app keeps messages, digests, and settings under `%LOCALAPPDATA%\XunHub`. When running from source, data stays in the project's `data/` directory and private settings in `config/`. The web app listens only on loopback.
-- **How do I back up my data?** Exit from the tray, wait for XunHub to stop, then copy the corresponding data and settings directories. Use fictional content when sharing screenshots or reporting issues.
+- **How much history can XunHub collect?** Automatic collection depends on what the official clients have synced locally and client version compatibility. History gaps may occur, and images, cards, or attachments may only yield partial text—always verify critical arrangements in the original chat.
+- **Where is my data stored?** Installed builds store messages, digests, and configuration under `%LOCALAPPDATA%\XunHub`. Source runs use `data/` and `config/` inside the repository. The local server binds strictly to loopback (`127.0.0.1`).
+- **How do I back up my data?** Exit cleanly from the system tray, wait for the background process to stop, and copy the data and config directories. Always use fictional messages when sharing screenshots or opening issues.
 
 ## Tech stack and project layout
 
-The backend uses Python, FastAPI, and SQLite. The frontend uses plain HTML, CSS, and JavaScript. The Windows desktop host uses .NET 10, WinForms, and WebView2.
+Backend built with **Python, FastAPI, and SQLite**; frontend built with plain **HTML, CSS, and JavaScript**; Windows desktop shell built with **.NET 10, WinForms, and WebView2**.
 
 | Path | Contents |
 | --- | --- |
-| [`xunhub/`](xunhub/) | Python backend for message intake, rule-based filtering, SQLite storage, reminders, and digests |
-| [`xunhub/web/`](xunhub/web/) | Overview, inbox, and settings UI |
-| [`desktop/XunHub.Desktop/`](desktop/XunHub.Desktop/) | Windows desktop window and WebView2 host |
-| [`tests/`](tests/) and [`fixtures/`](fixtures/) | Automated tests and fictional test scenarios |
+| [`xunhub/`](xunhub/) | Python backend for message intake, rule-based filtering, SQLite storage, desktop reminders, and local digests |
+| [`xunhub/web/`](xunhub/web/) | Overview briefing, unified inbox, settings, and onboarding UI |
+| [`desktop/XunHub.Desktop/`](desktop/XunHub.Desktop/) | Native Windows shell, theme-adaptive icons, local account discovery, and WebView2 host |
+| [`tests/`](tests/) and [`fixtures/`](fixtures/) | Automated regression suite and fictional scenarios |
 
 ## Development checks
 
-Install the Windows Python dependencies, Node.js, and the .NET 10 SDK, then run the following from the repository root.
+Install the Windows Python dependencies, Node.js, and the .NET 10 SDK, then run from the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
@@ -136,20 +142,20 @@ Get-ChildItem xunhub/web -Filter *.js | ForEach-Object {
 dotnet publish desktop/XunHub.Desktop -c Release --nologo
 ```
 
-Windows CI runs these checks for the rules, web interface, and desktop build. Tests use fictional data and require no QQ or WeChat sign-in, model, or credentials.
+Windows CI runs these same checks for rules, frontend syntax, and the desktop build. All tests use fictional fixtures and require no QQ/WeChat sign-in, model weights, or credentials.
 
-To build the installer, use an x64 Windows machine with Git, PowerShell 7, 64-bit Python 3.13, and the .NET 10 SDK. Run `pwsh -NoProfile -File scripts/build-windows-installer.ps1` to create `artifacts/windows-installer/dist/XunHub-Setup-win-x64.exe` and its SHA-256 checksum file. [Packaging script](scripts/build-windows-installer.ps1) · [Bundled resources](deployment/windows/BUNDLED_RESOURCES.md)
+On an x64 Windows machine with Git, PowerShell 7, 64-bit Python 3.13, and the .NET 10 SDK, run `pwsh -NoProfile -File scripts/build-windows-installer.ps1` to produce `artifacts/windows-installer/dist/XunHub-Setup-win-x64.exe` and its SHA-256 checksum file. [Packaging script](scripts/build-windows-installer.ps1) · [Bundled resources](deployment/windows/BUNDLED_RESOURCES.md)
 
 ## AI tool use
 
-This is a personal project. The author organizes development, sets requirements, and makes technical decisions. Codex, Claude Code, and Antigravity collaborate on exploring options, implementing code, debugging, testing, and writing documentation.
+This is a personal open-source project led by the author, who owns requirements, product design, and technical direction. Codex, Claude Code, and Antigravity collaborate on exploring approaches, implementation, debugging, testing, and documentation.
 
 ## Feedback and contributing
 
-When opening an issue, include your Windows version, how you started XunHub, what you expected, what happened, and steps to reproduce the issue with fictional messages. Documentation fixes, fictional test cases, and regression tests are welcome. Report security issues through the [security reporting process](SECURITY.md).
+When filing an issue, please include your Windows version, launch method, expected vs. actual behavior, and minimal reproduction steps using fictional messages. Documentation improvements, fictional test cases, and regression tests are always welcome. For security concerns, please follow the [security reporting process](SECURITY.md).
 
 ## License and third-party resources
 
-XunHub source code is licensed under Apache-2.0. The notices document the third-party code adaptations, their sources, and their licenses. [Project license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+XunHub source code is licensed under **Apache-2.0**. Adapted third-party components, their origins, and their licenses are documented in the notices file. [Project license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-The installer includes llama.cpp (MIT) and Unsloth's Qwen3.5-2B `Q4_K_M` GGUF weights. Both the base model and the quantized weights are listed under Apache-2.0. [llama.cpp license](https://github.com/ggml-org/llama.cpp/blob/b12651/LICENSE) · [Qwen3.5-2B license](https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE) · [Unsloth GGUF model card](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF)
+The Windows installer bundles **llama.cpp** (MIT) and Unsloth's **Qwen3.5-2B `Q4_K_M`** GGUF weights (both base model and quantized weights are listed under Apache-2.0). [llama.cpp license](https://github.com/ggml-org/llama.cpp/blob/b12651/LICENSE) · [Qwen3.5-2B license](https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE) · [Unsloth GGUF model card](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF)
