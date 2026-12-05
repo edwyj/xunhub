@@ -85,6 +85,12 @@ class RuntimeStopTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertEqual(list(self.data.iterdir()), [self.data / 'runtime.stop'])
 
+    def test_start_and_stop_with_non_utf8_redirected_streams(self):
+        with patch.dict(os.environ, {'PYTHONIOENCODING': 'cp1252:strict'}):
+            process = self.start()
+            self.request_stop()
+        self.assert_exits(process)
+
     def test_default_stop_releases_server_and_old_marker_does_not_block_restart(self):
         first = self.start()
         self.request_stop()

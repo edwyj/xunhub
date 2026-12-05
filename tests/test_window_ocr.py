@@ -147,6 +147,19 @@ class WindowOCRTests(unittest.TestCase):
         font_path = Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts' / 'msyh.ttc'
         if not font_path.exists():
             self.skipTest('Chinese system test font unavailable')
+        powershell = font_path.parent.parent / 'System32/WindowsPowerShell/v1.0/powershell.exe'
+        probe = subprocess.run(
+            [str(powershell), '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+             "$ErrorActionPreference = 'Stop'; "
+             "$language = [Windows.Globalization.Language,Windows.Globalization,ContentType=WindowsRuntime]::new('zh-Hans-CN'); "
+             "$ocr = [Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]; "
+             "[Console]::WriteLine($null -ne $ocr::TryCreateFromLanguage($language))"],
+            capture_output=True, timeout=10,
+        )
+        self.assertEqual(probe.returncode, 0, probe.stderr)
+        if probe.stdout.strip() == b'False':
+            self.skipTest('WinRT zh-Hans-CN OCR recognizer unavailable')
+        self.assertEqual(probe.stdout.strip(), b'True')
         image = Image.new('RGB', (900, 220), 'white')
         draw = ImageDraw.Draw(image)
         font = ImageFont.truetype(str(font_path), 48)

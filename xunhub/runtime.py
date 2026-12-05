@@ -16,6 +16,7 @@ import uuid
 import webbrowser
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from dataclasses import dataclass
+from io import TextIOWrapper
 from pathlib import Path
 
 from .config import ROOT, Settings
@@ -415,6 +416,11 @@ class BackgroundSupervisor(CollectorSupervisor):
 
 
 def main(argv=None):
+    # Preserve the stream encoding without letting translated diagnostics abort the runtime.
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, TextIOWrapper):
+            stream.reconfigure(errors='backslashreplace')
+
     parser = argparse.ArgumentParser(description='启动 XunHub 网页、桌面提醒和已配置后台')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--data-dir', default=str(ROOT / 'data'))

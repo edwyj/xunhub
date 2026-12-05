@@ -66,10 +66,11 @@ class WechatProviderTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.account = Path(self.temp.name) / 'fictional-account'
+        temp_dir = Path(self.temp.name).resolve()
+        self.account = temp_dir / 'fictional-account'
         self.storage = self.account / 'db_storage' / 'message'
         self.storage.mkdir(parents=True)
-        self.plain_root = Path(self.temp.name) / 'snapshots'
+        self.plain_root = temp_dir / 'snapshots'
         self.plain_root.mkdir()
         self.path = self.storage / 'message_0.db'
         self.keys = Keys()

@@ -37,8 +37,9 @@ class BackgroundConfigurationTests(unittest.TestCase):
                 wechat_database=dict(binding_file='private/wechat.json'))))
             settings = Settings.load(file)
             self.assertTrue(hasattr(settings, 'qq_background'), 'missing private backend path handling')
-            self.assertEqual(settings.qq_background.token_file, str(Path(temp) / 'private/qq.token'))
-            self.assertEqual(settings.wechat_database.binding_file, str(Path(temp) / 'private/wechat.json'))
+            config_dir = file.parent.resolve()
+            self.assertEqual(settings.qq_background.token_file, str(config_dir / 'private/qq.token'))
+            self.assertEqual(settings.wechat_database.binding_file, str(config_dir / 'private/wechat.json'))
 
     def test_enabled_background_requires_explicit_identity_and_whitelist(self):
         with self.assertRaises(ValueError):
